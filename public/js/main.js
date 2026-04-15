@@ -13,9 +13,10 @@
                 emptyMessage: "متن یا فایل را انتخاب کنید.",
                 sessionExpired: "نشست شما منقضی شد. دوباره وارد شوید.",
                 sending: "در حال ارسال...",
-                chatTitle: "چت مسنجر",
+                chatTitle: "بوگو",
             },
         };
+
     const root = document.getElementById("mychat-app");
 
     if (!root) {
@@ -33,6 +34,14 @@
         userId: Number(localStorage.getItem(storageKeys.userId) || 0),
         username: localStorage.getItem(storageKeys.username) || "",
         lastId: 0,
+        rooms: [],
+        users: [],
+        activeConversation: {
+            type: "global",
+            recipientId: 0,
+            title: "اتاق همگانی",
+            subtitle: "چت عمومی",
+        },
         pollAbortController: null,
         isPolling: false,
     };
@@ -46,6 +55,11 @@
         headerSubtitle: document.getElementById("mychat-header-subtitle"),
         avatarLetter: document.getElementById("mychat-avatar-letter"),
         logoutButton: document.getElementById("mychat-logout-btn"),
+        sidebar: document.getElementById("mychat-sidebar"),
+        sidebarToggle: document.getElementById("mychat-sidebar-toggle"),
+        sidebarClose: document.getElementById("mychat-sidebar-close"),
+        sidebarOverlay: document.getElementById("mychat-sidebar-overlay"),
+        roomList: document.getElementById("mychat-room-list"),
         messages: document.getElementById("mychat-messages"),
         composer: document.getElementById("mychat-composer"),
         messageInput: document.getElementById("mychat-message-input"),
@@ -68,17 +82,46 @@
         localStorage.setItem(storageKeys.username, state.username);
     }
 
+    function closeSidebar() {
+        elements.sidebar.classList.remove("is-open");
+        elements.sidebarOverlay.classList.remove("is-visible");
+    }
+
+    function openSidebar() {
+        elements.sidebar.classList.add("is-open");
+        elements.sidebarOverlay.classList.add("is-visible");
+    }
+
+    function stopPolling() {
+        if (state.pollAbortController) {
+            state.pollAbortController.abort();
+        }
+
+        state.pollAbortController = null;
+        state.isPolling = false;
+    }
+
     function clearSession() {
         state.token = "";
         state.userId = 0;
         state.username = "";
         state.lastId = 0;
+        state.rooms = [];
+        state.users = [];
+        state.activeConversation = {
+            type: "global",
+            recipientId: 0,
+            title: "اتاق همگانی",
+            subtitle: "چت عمومی",
+        };
         stopPolling();
         localStorage.removeItem(storageKeys.token);
         localStorage.removeItem(storageKeys.userId);
         localStorage.removeItem(storageKeys.username);
+        renderContacts();
         renderEmpty();
         resetComposer();
+        closeSidebar();
         elements.loginStatus.textContent = "";
         setScreen("login");
     }
@@ -128,6 +171,23 @@
         }).format(date);
     }
 
+    function getConversationKey(type, recipientId) {
+        return type === "direct" ? `direct:${recipientId}` : "global";
+    }
+
+    function getConversationQuery() {
+        const params = new URLSearchParams({
+            user_id: String(state.userId),
+            room_type: state.activeConversation.type,
+        });
+
+        if (state.activeConversation.type === "direct") {
+            params.set("recipient_id", String(state.activeConversation.recipientId));
+        }
+
+        return params;
+    }
+
     function createMediaMarkup(message) {
         if (!message.file_url) {
             return "";
@@ -149,7 +209,7 @@
     }
 
     function renderEmpty() {
-        elements.messages.innerHTML = '<div class="mychat-empty">هنوز پیامی ثبت نشده است.</div>';
+        elements.messages.innerHTML = '<div class="mychat-empty">برای این گفتگو هنوز پیامی ثبت نشده است.</div>';
     }
 
     function scrollToBottom(force) {
@@ -179,6 +239,11 @@
         const fragment = document.createDocumentFragment();
 
         messages.forEach((message) => {
+            if (!replace && elements.messages.querySelector(`[data-id="${String(message.id)}"]`)) {
+                state.lastId = Math.max(state.lastId, Number(message.id) || 0);
+                return;
+            }
+
             const item = document.createElement("article");
             const isMine = Number(message.user_id) === state.userId;
             item.className = `mychat-message ${isMine ? "is-sent" : "is-received"}`;
@@ -201,14 +266,109 @@
         scrollToBottom(replace || messages.length > 0);
     }
 
+    async function loadLatestMessages() {
+        const params = getConversationQuery();
+        params.set("last_id", String(state.lastId));
+        params.set("timeout", "0");
+
+        const data = await request(`messages?${params.toString()}`, {
+            method: "GET",
+            headers: getHeaders(),
+        });
+
+        renderMessages(data.messages || [], false);
+    }
+
+    function renderContacts() {
+        const items = [];
+        const activeKey = getConversationKey(state.activeConversation.type, state.activeConversation.recipientId);
+
+        items.push(`
+            <button type="button" class="mychat-room-item ${activeKey === "global" ? "is-active" : ""}" data-type="global" data-recipient-id="0">
+                <span class="mychat-room-avatar">#</span>
+                <span class="mychat-room-copy">
+                    <strong>اتاق همگانی</strong>
+                    <small>چت عمومی بین همه کاربران</small>
+                </span>
+            </button>
+        `);
+
+        state.users.forEach((user) => {
+            const roomKey = getConversationKey("direct", Number(user.id));
+            const initial = String(user.username || "?").charAt(0).toUpperCase();
+            items.push(`
+                <button type="button" class="mychat-room-item ${activeKey === roomKey ? "is-active" : ""}" data-type="direct" data-recipient-id="${user.id}">
+                    <span class="mychat-room-avatar">${escapeHtml(initial)}</span>
+                    <span class="mychat-room-copy">
+                        <strong>${escapeHtml(user.username)}</strong>
+                        <small>گفتگوی خصوصی</small>
+                    </span>
+                </button>
+            `);
+        });
+
+        elements.roomList.innerHTML = items.join("");
+    }
+
+    async function loadContacts() {
+        const data = await request(`contacts?user_id=${state.userId}`, {
+            method: "GET",
+            headers: getHeaders(),
+        });
+
+        state.rooms = data.rooms || [];
+        state.users = data.users || [];
+        renderContacts();
+    }
+
+    function updateConversationHeader() {
+        elements.headerTitle.textContent = state.activeConversation.title;
+        elements.headerSubtitle.textContent = state.activeConversation.subtitle;
+        elements.avatarLetter.textContent = String(state.activeConversation.title || "G").charAt(0).toUpperCase();
+    }
+
     async function loadInitialMessages() {
-        const data = await request(`messages?user_id=${state.userId}`, {
+        const params = getConversationQuery();
+        const data = await request(`messages?${params.toString()}`, {
             method: "GET",
             headers: getHeaders(),
         });
 
         state.lastId = 0;
         renderMessages(data.messages || [], true);
+    }
+
+    async function switchConversation(type, recipientId) {
+        stopPolling();
+        state.lastId = 0;
+
+        if (type === "direct") {
+            const selectedUser = state.users.find((user) => Number(user.id) === Number(recipientId));
+
+            if (!selectedUser) {
+                return;
+            }
+
+            state.activeConversation = {
+                type: "direct",
+                recipientId: Number(selectedUser.id),
+                title: selectedUser.username,
+                subtitle: "گفتگوی خصوصی",
+            };
+        } else {
+            state.activeConversation = {
+                type: "global",
+                recipientId: 0,
+                title: "اتاق همگانی",
+                subtitle: "چت عمومی",
+            };
+        }
+
+        updateConversationHeader();
+        renderContacts();
+        closeSidebar();
+        await loadInitialMessages();
+        pollMessages();
     }
 
     async function pollMessages() {
@@ -220,13 +380,11 @@
         state.pollAbortController = new AbortController();
 
         try {
-            const query = new URLSearchParams({
-                user_id: String(state.userId),
-                last_id: String(state.lastId),
-                timeout: String(settings.pollTimeout || 20),
-            });
+            const params = getConversationQuery();
+            params.set("last_id", String(state.lastId));
+            params.set("timeout", String(settings.pollTimeout || 20));
 
-            const data = await request(`messages?${query.toString()}`, {
+            const data = await request(`messages?${params.toString()}`, {
                 method: "GET",
                 headers: getHeaders(),
                 signal: state.pollAbortController.signal,
@@ -238,7 +396,7 @@
                 elements.headerSubtitle.textContent = error.message;
                 setTimeout(() => {
                     if (state.token) {
-                        elements.headerSubtitle.textContent = "اتصال برقرار است";
+                        updateConversationHeader();
                     }
                 }, 2500);
             }
@@ -252,15 +410,6 @@
         }
     }
 
-    function stopPolling() {
-        if (state.pollAbortController) {
-            state.pollAbortController.abort();
-        }
-
-        state.pollAbortController = null;
-        state.isPolling = false;
-    }
-
     function resizeComposer() {
         elements.messageInput.style.height = "auto";
         elements.messageInput.style.height = `${Math.min(elements.messageInput.scrollHeight, 140)}px`;
@@ -270,7 +419,7 @@
         elements.composer.reset();
         elements.filePreview.classList.add("is-hidden");
         elements.filePreview.innerHTML = "";
-        elements.messageInput.style.height = "52px";
+        elements.messageInput.style.height = "46px";
     }
 
     function renderAttachmentPreview(file) {
@@ -299,12 +448,10 @@
     }
 
     async function bootstrapChat() {
-        elements.headerTitle.textContent = state.username || settings.strings.chatTitle;
-        elements.headerSubtitle.textContent = "اتصال برقرار است";
-        elements.avatarLetter.textContent = (state.username || "M").charAt(0).toUpperCase();
         setScreen("chat");
-        await loadInitialMessages();
-        pollMessages();
+        updateConversationHeader();
+        await loadContacts();
+        await switchConversation(state.activeConversation.type, state.activeConversation.recipientId);
     }
 
     elements.loginForm.addEventListener("submit", async (event) => {
@@ -350,6 +497,20 @@
         clearSession();
     });
 
+    elements.roomList.addEventListener("click", async (event) => {
+        const button = event.target.closest(".mychat-room-item");
+
+        if (!button) {
+            return;
+        }
+
+        await switchConversation(button.dataset.type, Number(button.dataset.recipientId || 0));
+    });
+
+    elements.sidebarToggle.addEventListener("click", openSidebar);
+    elements.sidebarClose.addEventListener("click", closeSidebar);
+    elements.sidebarOverlay.addEventListener("click", closeSidebar);
+
     elements.composer.addEventListener("submit", async (event) => {
         event.preventDefault();
 
@@ -364,7 +525,12 @@
 
         const payload = new FormData();
         payload.append("user_id", String(state.userId));
+        payload.append("room_type", state.activeConversation.type);
         payload.append("message", message);
+
+        if (state.activeConversation.type === "direct") {
+            payload.append("recipient_id", String(state.activeConversation.recipientId));
+        }
 
         if (attachment) {
             payload.append("attachment", attachment);
@@ -374,6 +540,8 @@
         elements.headerSubtitle.textContent = settings.strings.sending;
 
         try {
+            stopPolling();
+
             await request("send", {
                 method: "POST",
                 headers: getHeaders(),
@@ -381,10 +549,12 @@
             });
 
             resetComposer();
-            await loadInitialMessages();
-            elements.headerSubtitle.textContent = "اتصال برقرار است";
+            await loadLatestMessages();
+            updateConversationHeader();
+            pollMessages();
         } catch (error) {
             elements.headerSubtitle.textContent = error.message;
+            pollMessages();
         } finally {
             submitButton.disabled = false;
         }
@@ -396,6 +566,7 @@
     });
 
     resizeComposer();
+    renderContacts();
 
     if (state.token && state.userId) {
         bootstrapChat().catch(() => {

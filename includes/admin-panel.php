@@ -4,8 +4,8 @@ if (!defined('ABSPATH')) exit;
 
 function mychat_admin_menu() {
     add_menu_page(
-        'Chat Messenger',
-        'Chat Messenger',
+        'بوگو',
+        'بوگو',
         'manage_options',
         'mychat-admin',
         'mychat_render_admin_page',
@@ -126,7 +126,7 @@ function mychat_render_admin_page() {
     );
     ?>
     <div class="wrap">
-        <h1>Chat Messenger</h1>
+        <h1>بوگو</h1>
         <p>شورت‌کد نمایش رابط کاربری: <code>[my_chatroom]</code></p>
 
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:24px;max-width:1200px;">

@@ -21,6 +21,15 @@ require_once MYCHAT_PATH . 'includes/admin-panel.php';
 
 register_activation_hook(__FILE__, 'mychat_install');
 
+function mychat_maybe_upgrade() {
+	$installed_version = get_option('mychat_db_version', '1.0.0');
+
+	if (version_compare($installed_version, MYCHAT_VERSION, '<')) {
+		mychat_install();
+	}
+}
+add_action('init', 'mychat_maybe_upgrade');
+
 function mychat_enqueue_assets() {
 	wp_register_style(
 		'mychat-style',
@@ -46,7 +55,7 @@ function mychat_enqueue_assets() {
 			'emptyMessage' => 'متن یا فایل را انتخاب کنید.',
 			'sessionExpired' => 'نشست شما منقضی شد. دوباره وارد شوید.',
 			'sending' => 'در حال ارسال...',
-			'chatTitle' => 'چت‌مسنجر',
+			'chatTitle' => 'بوگو',
 		),
 	));
 }

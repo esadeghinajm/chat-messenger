@@ -52,7 +52,7 @@
         const canHover = window.matchMedia("(hover: hover)").matches;
         const touchPoints = navigator.maxTouchPoints || 0;
 
-        return !hasMobileUserAgent && hasFinePointer && canHover && !hasCoarsePointer && touchPoints === 0;
+        return !hasMobileUserAgent && hasFinePointer && canHover && !hasCoarsePointer && touchPoints === 0 && window.matchMedia("(min-width: 1024px)").matches;
     }
 
     const state = {
@@ -60,6 +60,7 @@
         userId: Number(localStorage.getItem(storageKeys.userId) || 0),
         username: localStorage.getItem(storageKeys.username) || "",
         themePreference: localStorage.getItem(storageKeys.themePreference) || "light",
+        replyTarget: null,
         lastId: 0,
         rooms: [],
         users: [],
@@ -94,6 +95,7 @@
         composer: document.getElementById("mychat-composer"),
         messageInput: document.getElementById("mychat-message-input"),
         attachmentInput: document.getElementById("mychat-attachment"),
+        replyPreview: document.getElementById("mychat-reply-preview"),
         filePreview: document.getElementById("mychat-file-preview"),
     };
 
@@ -339,6 +341,96 @@
         return `<a class="mychat-file-link" href="${message.file_url}" target="_blank" rel="noopener noreferrer">دانلود فایل</a>`;
     }
 
+    function getReplySummary(message) {
+        if (message.reply_message) {
+            return String(message.reply_message).slice(0, 90);
+        }
+
+        if (message.reply_file_type === "image") {
+            return "تصویر";
+        }
+
+        if (message.reply_file_type === "video") {
+            return "ویدیو";
+        }
+
+        if (message.reply_file_type === "audio") {
+            return "فایل صوتی";
+        }
+
+        if (message.reply_file_url) {
+            return "فایل پیوست";
+        }
+
+        return "پیام";
+    }
+
+    function getMessageSummary(message) {
+        if (message.message) {
+            return String(message.message).slice(0, 90);
+        }
+
+        if (message.file_type === "image") {
+            return "تصویر";
+        }
+
+        if (message.file_type === "video") {
+            return "ویدیو";
+        }
+
+        if (message.file_type === "audio") {
+            return "فایل صوتی";
+        }
+
+        if (message.file_url) {
+            return "فایل پیوست";
+        }
+
+        return "پیام";
+    }
+
+    function createReplyMarkup(message) {
+        if (!message.reply_to_id) {
+            return "";
+        }
+
+        return `
+            <div class="mychat-reply-chip">
+                <strong>${escapeHtml(message.reply_username || "پیام قبلی")}</strong>
+                <span>${escapeHtml(getReplySummary(message))}</span>
+            </div>
+        `;
+    }
+
+    function clearReplyTarget() {
+        state.replyTarget = null;
+
+        if (!elements.replyPreview) {
+            return;
+        }
+
+        elements.replyPreview.classList.add("is-hidden");
+        elements.replyPreview.innerHTML = "";
+    }
+
+    function setReplyTarget(replyTarget) {
+        state.replyTarget = replyTarget;
+
+        if (!elements.replyPreview || !replyTarget) {
+            return;
+        }
+
+        elements.replyPreview.innerHTML = `
+            <div class="mychat-reply-preview-copy">
+                <strong>پاسخ به ${escapeHtml(replyTarget.username)}</strong>
+                <span>${escapeHtml(replyTarget.summary)}</span>
+            </div>
+            <button type="button" class="mychat-icon-btn mychat-reply-cancel" aria-label="لغو ریپلای">×</button>
+        `;
+        elements.replyPreview.classList.remove("is-hidden");
+        elements.replyPreview.querySelector("button").addEventListener("click", clearReplyTarget, { once: true });
+    }
+
     function renderEmpty() {
         elements.messages.innerHTML = '<div class="mychat-empty">برای این گفتگو هنوز پیامی ثبت نشده است.</div>';
     }
@@ -382,12 +474,18 @@
             const authorColor = isMine ? "var(--mychat-accent-dark)" : getAuthorColorSeed(message);
             item.className = `mychat-message ${isMine ? "is-sent" : "is-received"}`;
             item.dataset.id = String(message.id);
+            item.dataset.username = isMine ? "شما" : String(message.username || `کاربر ${message.user_id}`);
+            item.dataset.summary = getMessageSummary(message);
 
             item.innerHTML = `
                 <div class="mychat-message-head">
                     <span class="mychat-author" style="--mychat-author-color: ${authorColor}">${escapeHtml(isMine ? "شما" : message.username || `کاربر ${message.user_id}`)}</span>
-                    <time class="mychat-time">${escapeHtml(formatTime(message.created_at))}</time>
+                    <div class="mychat-message-tools">
+                        <time class="mychat-time">${escapeHtml(formatTime(message.created_at))}</time>
+                        <button type="button" class="mychat-reply-trigger" data-reply-action aria-label="ریپلای">↩</button>
+                    </div>
                 </div>
+                ${createReplyMarkup(message)}
                 ${createMediaMarkup(message)}
                 ${message.message ? `<p class="mychat-text">${escapeHtml(message.message)}</p>` : ""}
             `;
@@ -519,6 +617,7 @@
     async function switchConversation(type, recipientId) {
         stopPolling();
         state.lastId = 0;
+        clearReplyTarget();
 
         if (type === "direct") {
             const selectedUser = state.users.find((user) => Number(user.id) === Number(recipientId));
@@ -599,6 +698,7 @@
 
     function resetComposer() {
         elements.composer.reset();
+        clearReplyTarget();
         elements.filePreview.classList.add("is-hidden");
         elements.filePreview.innerHTML = "";
         elements.messageInput.style.height = "46px";
@@ -695,6 +795,26 @@
     elements.sidebarToggle.addEventListener("click", openSidebar);
     elements.sidebarClose.addEventListener("click", closeSidebar);
     elements.sidebarOverlay.addEventListener("click", closeSidebar);
+    elements.messages.addEventListener("click", (event) => {
+        const replyButton = event.target.closest("[data-reply-action]");
+
+        if (!replyButton) {
+            return;
+        }
+
+        const messageItem = replyButton.closest(".mychat-message");
+
+        if (!messageItem) {
+            return;
+        }
+
+        setReplyTarget({
+            id: Number(messageItem.dataset.id || 0),
+            username: messageItem.dataset.username || "پیام",
+            summary: messageItem.dataset.summary || "پیام",
+        });
+        elements.messageInput.focus();
+    });
 
     if (elements.themeToggle) {
         elements.themeToggle.addEventListener("click", async () => {
@@ -729,6 +849,10 @@
 
         if (state.activeConversation.type === "direct") {
             payload.append("recipient_id", String(state.activeConversation.recipientId));
+        }
+
+        if (state.replyTarget && state.replyTarget.id) {
+            payload.append("reply_to_id", String(state.replyTarget.id));
         }
 
         if (attachment) {

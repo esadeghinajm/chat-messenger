@@ -507,13 +507,13 @@ body {
 .mychat-message.is-sent {
     align-self: flex-start;
     background: var(--mychat-sent);
-    border-bottom-left-radius: 5px;
+    border-bottom-right-radius: 5px;
 }
 
 .mychat-message.is-received {
     align-self: flex-end;
     background: var(--mychat-received);
-    border-bottom-right-radius: 5px;
+    border-bottom-left-radius: 5px;
 }
 
 .mychat-message-head {
@@ -521,6 +521,12 @@ body {
     align-items: baseline;
     justify-content: space-between;
     gap: 8px;
+}
+
+.mychat-message-tools {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
 }
 
 .mychat-author {
@@ -541,6 +547,38 @@ body {
     word-break: break-word;
     line-height: 1.45;
     font-size: 13px;
+}
+
+.mychat-reply-chip {
+    display: grid;
+    gap: 2px;
+    padding: 7px 9px;
+    border-radius: 12px;
+    border-right: 3px solid var(--mychat-accent);
+    background: var(--mychat-accent-faint);
+}
+
+.mychat-reply-chip strong {
+    font-size: 11px;
+}
+
+.mychat-reply-chip span {
+    font-size: 11px;
+    color: var(--mychat-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.mychat-reply-trigger {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: var(--mychat-muted);
+    font: inherit;
+    cursor: pointer;
+    padding: 0;
+    line-height: 1;
 }
 
 .mychat-media {
@@ -591,6 +629,51 @@ body {
     flex: 1;
     display: grid;
     gap: 6px;
+}
+
+.mychat-reply-preview {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 10px;
+    border-radius: 14px;
+    border-right: 3px solid var(--mychat-accent);
+    background: var(--mychat-accent-faint);
+    color: var(--mychat-text);
+}
+
+.mychat-reply-preview.is-hidden {
+    display: none;
+}
+
+.mychat-reply-preview-copy {
+    flex: 1;
+    min-width: 0;
+    display: grid;
+    gap: 2px;
+}
+
+.mychat-reply-preview-copy strong,
+.mychat-reply-preview-copy span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.mychat-reply-preview-copy strong {
+    font-size: 11px;
+}
+
+.mychat-reply-preview-copy span {
+    font-size: 11px;
+    color: var(--mychat-muted);
+}
+
+.mychat-reply-cancel {
+    width: 30px;
+    height: 30px;
+    border-radius: 12px;
 }
 
 .mychat-composer textarea {

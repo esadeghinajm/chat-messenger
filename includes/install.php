@@ -25,6 +25,7 @@ function mychat_install() {
         user_id mediumint(9) NOT NULL,
         room_type varchar(20) NOT NULL DEFAULT 'global',
         recipient_id mediumint(9) DEFAULT NULL,
+        reply_to_id mediumint(9) DEFAULT NULL,
         message longtext NULL,
         file_url text NULL,
         file_type varchar(40) NOT NULL DEFAULT 'text',
@@ -33,6 +34,7 @@ function mychat_install() {
         KEY user_id (user_id),
         KEY room_type (room_type),
         KEY recipient_id (recipient_id),
+        KEY reply_to_id (reply_to_id),
         KEY created_at (created_at)
     ) {$charset};";
 

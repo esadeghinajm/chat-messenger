@@ -2,13 +2,13 @@
 /**
  * Plugin Name: My Chatroom
  * Description: Mobile-first WordPress chat messenger with custom users, media support, and single-session tokens.
- * Version: 2.4.1
+ * Version: 2.5.0
  * Author: You
  */
 
 if (!defined('ABSPATH')) exit;
 
-define('MYCHAT_VERSION', '2.4.1');
+define('MYCHAT_VERSION', '2.5.0');
 define('MYCHAT_FILE', __FILE__);
 define('MYCHAT_PATH', plugin_dir_path(__FILE__));
 define('MYCHAT_URL', plugin_dir_url(__FILE__));

@@ -1,6 +1,7 @@
 <?php if (!defined('ABSPATH')) exit; ?>
 
 <div class="mychat-app" id="mychat-app" dir="rtl">
+    <!-- Login screen shown before a valid session is established. -->
     <section class="mychat-screen mychat-screen-login" data-screen="login">
         <div class="mychat-auth-card">
             <div class="mychat-brand">
@@ -34,8 +35,10 @@
         </div>
     </section>
 
+    <!-- Main chat shell shown after login. -->
     <section class="mychat-screen mychat-screen-chat is-hidden" data-screen="chat">
         <div class="mychat-shell">
+            <!-- Conversation list for the global room and private chats. -->
             <aside class="mychat-sidebar" id="mychat-sidebar">
                 <div class="mychat-sidebar-head">
                     <div>
@@ -54,6 +57,7 @@
             <button type="button" class="mychat-sidebar-overlay" id="mychat-sidebar-overlay" aria-label="بستن منوی گفتگوها"></button>
 
             <div class="mychat-main">
+                <!-- Sticky chat header with room info and quick actions. -->
                 <header class="mychat-header">
                     <div class="mychat-header-side">
                         <button type="button" class="mychat-icon-btn" id="mychat-sidebar-toggle" aria-label="نمایش گفتگوها">
@@ -101,8 +105,10 @@
                     </div>
                 </header>
 
+                <!-- Incrementally rendered messages are injected here by main.js. -->
                 <div class="mychat-messages" id="mychat-messages" aria-live="polite"></div>
 
+                <!-- Composer supports replying, attachments, and plain text messages. -->
                 <form id="mychat-composer" class="mychat-composer" enctype="multipart/form-data">
                     <button type="submit" class="mychat-send-btn" aria-label="ارسال">
                         <svg viewBox="0 0 24 24" fill="currentColor">
@@ -111,6 +117,9 @@
                     </button>
 
                     <div class="mychat-input-wrap">
+                        <!-- Active reply target preview; hidden until a message is selected for reply. -->
+                        <div id="mychat-reply-preview" class="mychat-reply-preview is-hidden"></div>
+                        <!-- Selected attachment preview; hidden until a file is chosen. -->
                         <div id="mychat-file-preview" class="mychat-file-preview is-hidden"></div>
                         <textarea id="mychat-message-input" name="message" rows="1" placeholder="پیام خود رو بنویسید"></textarea>
                     </div>

@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>ورود به بوگو</title>
-    <link rel="stylesheet" href="css/style.css?v=2.4.1">
+    <link rel="stylesheet" href="css/style.css?v=2.5.0">
     <script>
         window.MyChatSettings = {
             apiBase: new URL('/wp-json/chat/v1/', window.location.origin).toString(),
@@ -132,6 +132,7 @@
                     </button>
 
                     <div class="mychat-input-wrap">
+                        <div id="mychat-reply-preview" class="mychat-reply-preview is-hidden"></div>
                         <div id="mychat-file-preview" class="mychat-file-preview is-hidden"></div>
                         <textarea id="mychat-message-input" name="message" rows="1" placeholder="پیام خود رو بنویسید"></textarea>
                     </div>
@@ -147,6 +148,6 @@
         </div>
     </section>
 </div>
-    <script src="js/main.js?v=2.4.1"></script>
+    <script src="js/main.js?v=2.5.0"></script>
 </body>
 </html>

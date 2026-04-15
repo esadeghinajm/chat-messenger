@@ -267,10 +267,28 @@ function mychat_api_send_message(WP_REST_Request $request) {
         return $room_context;
     }
 
+    $sql_parts = mychat_get_messages_sql_parts($room_context, (int) $user->id);
     $message = wp_kses_post(wp_unslash($request->get_param('message')));
     $message = trim(wp_strip_all_tags($message, true));
+    $reply_to_id = absint($request->get_param('reply_to_id'));
     $file_url = '';
     $file_type = 'text';
+
+    if ($reply_to_id > 0) {
+        $reply_exists = (int) $wpdb->get_var(
+            $wpdb->prepare(
+                "SELECT m.id FROM {$wpdb->prefix}chat_messages m WHERE {$sql_parts['where']} AND m.id = %d LIMIT 1",
+                $reply_to_id
+            )
+        );
+
+        if (!$reply_exists) {
+            return new WP_REST_Response(array(
+                'status' => 'error',
+                'message' => 'پیام مرجع برای ریپلای پیدا نشد.',
+            ), 400);
+        }
+    }
 
     if (!empty($_FILES['attachment']) && is_array($_FILES['attachment']) && !empty($_FILES['attachment']['name'])) {
         require_once ABSPATH . 'wp-admin/includes/file.php';
@@ -331,12 +349,13 @@ function mychat_api_send_message(WP_REST_Request $request) {
             'user_id' => $user->id,
             'room_type' => $room_context['room_type'],
             'recipient_id' => $room_context['recipient_id'] ?: null,
+            'reply_to_id' => $reply_to_id ?: null,
             'message' => $message,
             'file_url' => $file_url,
             'file_type' => $file_type,
             'created_at' => current_time('mysql'),
         ),
-        array('%d', '%s', '%d', '%s', '%s', '%s', '%s')
+        array('%d', '%s', '%d', '%d', '%s', '%s', '%s', '%s')
     );
 
     return new WP_REST_Response(array(
@@ -388,17 +407,23 @@ function mychat_api_get_messages(WP_REST_Request $request) {
     }
 
     if ($last_id > 0) {
-        $query = "SELECT m.id, m.user_id, m.room_type, m.recipient_id, u.username, m.message, m.file_url, m.file_type, m.created_at
+        $query = "SELECT m.id, m.user_id, m.room_type, m.recipient_id, m.reply_to_id, u.username, m.message, m.file_url, m.file_type, m.created_at,
+            ru.username AS reply_username, rm.message AS reply_message, rm.file_url AS reply_file_url, rm.file_type AS reply_file_type
             FROM {$messages_table} m
             LEFT JOIN {$users_table} u ON u.id = m.user_id
+            LEFT JOIN {$messages_table} rm ON rm.id = m.reply_to_id
+            LEFT JOIN {$users_table} ru ON ru.id = rm.user_id
             WHERE {$sql_parts['where']} AND m.id > {$last_id}
             ORDER BY m.id ASC
             LIMIT 50";
     } else {
         $query = "SELECT * FROM (
-            SELECT m.id, m.user_id, m.room_type, m.recipient_id, u.username, m.message, m.file_url, m.file_type, m.created_at
+            SELECT m.id, m.user_id, m.room_type, m.recipient_id, m.reply_to_id, u.username, m.message, m.file_url, m.file_type, m.created_at,
+                ru.username AS reply_username, rm.message AS reply_message, rm.file_url AS reply_file_url, rm.file_type AS reply_file_type
             FROM {$messages_table} m
             LEFT JOIN {$users_table} u ON u.id = m.user_id
+            LEFT JOIN {$messages_table} rm ON rm.id = m.reply_to_id
+            LEFT JOIN {$users_table} ru ON ru.id = rm.user_id
             WHERE {$sql_parts['where']}
             ORDER BY m.id DESC
             LIMIT 50

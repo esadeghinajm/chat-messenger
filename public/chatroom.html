@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>بوگو</title>
-    <link rel="stylesheet" href="css/style.css?v=2.5.0">
+    <link rel="stylesheet" href="css/style.css?v=2.6.0">
     <script>
         window.MyChatSettings = {
             apiBase: new URL('/wp-json/chat/v1/', window.location.origin).toString(),
@@ -142,12 +142,26 @@
                             <path d="M21.4 11.1l-8.49 8.49a5 5 0 0 1-7.07-7.07l9.19-9.2a3.5 3.5 0 0 1 4.95 4.95l-9.2 9.19a2 2 0 1 1-2.82-2.82l8.48-8.49"></path>
                         </svg>
                     </label>
-                    <input id="mychat-attachment" name="attachment" type="file" accept="image/*,video/*,audio/*">
+                    <input id="mychat-attachment" name="attachment" type="file" accept="image/*,video/*,audio/*,.pdf,.txt,.csv,.json,.zip,.rar,.7z,.doc,.docx,.xls,.xlsx,.ppt,.pptx">
                 </form>
             </div>
         </div>
     </section>
+
+    <div class="mychat-media-viewer is-hidden" id="mychat-media-viewer" aria-hidden="true">
+        <button type="button" class="mychat-media-viewer-backdrop" data-media-close aria-label="بستن پیش‌نمایش"></button>
+        <div class="mychat-media-viewer-dialog" role="dialog" aria-modal="true" aria-label="نمایش رسانه">
+            <div class="mychat-media-viewer-head">
+                <strong id="mychat-media-viewer-title">رسانه</strong>
+                <div class="mychat-media-viewer-actions">
+                    <a id="mychat-media-download" class="mychat-media-action" href="#" download>ذخیره</a>
+                    <button type="button" class="mychat-icon-btn" data-media-close aria-label="بستن">×</button>
+                </div>
+            </div>
+            <div class="mychat-media-viewer-body" id="mychat-media-viewer-body"></div>
+        </div>
+    </div>
 </div>
-    <script src="js/main.js?v=2.5.0"></script>
+    <script src="js/main.js?v=2.6.0"></script>
 </body>
 </html>

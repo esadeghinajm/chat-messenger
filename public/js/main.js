@@ -98,6 +98,10 @@
         attachmentInput: document.getElementById("mychat-attachment"),
         replyPreview: document.getElementById("mychat-reply-preview"),
         filePreview: document.getElementById("mychat-file-preview"),
+        mediaViewer: document.getElementById("mychat-media-viewer"),
+        mediaViewerBody: document.getElementById("mychat-media-viewer-body"),
+        mediaViewerTitle: document.getElementById("mychat-media-viewer-title"),
+        mediaDownload: document.getElementById("mychat-media-download"),
     };
 
     function setScreen(screen) {
@@ -322,24 +326,147 @@
         return params;
     }
 
+    function getFileNameFromUrl(fileUrl) {
+        try {
+            const pathname = new URL(fileUrl, window.location.origin).pathname;
+            const parts = pathname.split("/");
+            return decodeURIComponent(parts[parts.length - 1] || "file");
+        } catch (error) {
+            const parts = String(fileUrl || "").split("/");
+            return decodeURIComponent(parts[parts.length - 1] || "file");
+        }
+    }
+
+    function getMediaLabel(fileType) {
+        if (fileType === "image") {
+            return "تصویر";
+        }
+
+        if (fileType === "video") {
+            return "ویدیو";
+        }
+
+        if (fileType === "audio") {
+            return "فایل صوتی";
+        }
+
+        return "فایل";
+    }
+
+    function encodeDataValue(value) {
+        return encodeURIComponent(String(value || ""));
+    }
+
+    function decodeDataValue(value) {
+        try {
+            return decodeURIComponent(String(value || ""));
+        } catch (error) {
+            return String(value || "");
+        }
+    }
+
+    function createMediaActions(fileUrl, fileName, label) {
+        return `
+            <div class="mychat-media-actions">
+                <button type="button" class="mychat-media-action" data-media-open="${label}" data-media-url="${fileUrl}" data-media-name="${encodeDataValue(fileName)}">نمایش</button>
+                <a class="mychat-media-action" href="${fileUrl}" download="${escapeHtml(fileName)}" target="_blank" rel="noopener noreferrer">ذخیره</a>
+            </div>
+        `;
+    }
+
     function createMediaMarkup(message) {
         if (!message.file_url) {
             return "";
         }
 
+        const fileName = getFileNameFromUrl(message.file_url);
+        const mediaLabel = getMediaLabel(message.file_type);
+
         if (message.file_type === "image") {
-            return `<div class="mychat-media"><img src="${message.file_url}" alt="image message" loading="lazy"></div>`;
+            return `
+                <div class="mychat-media mychat-media-image">
+                    <button type="button" class="mychat-media-surface" data-media-open="image" data-media-url="${message.file_url}" data-media-name="${encodeDataValue(fileName)}" aria-label="نمایش تصویر">
+                        <img src="${message.file_url}" alt="${escapeHtml(fileName)}" loading="lazy">
+                    </button>
+                    ${createMediaActions(message.file_url, fileName, "image")}
+                </div>
+            `;
         }
 
         if (message.file_type === "video") {
-            return `<div class="mychat-media"><video controls preload="metadata"><source src="${message.file_url}"></video></div>`;
+            return `
+                <div class="mychat-media mychat-media-video">
+                    <video controls preload="metadata" playsinline>
+                        <source src="${message.file_url}">
+                    </video>
+                    ${createMediaActions(message.file_url, fileName, "video")}
+                </div>
+            `;
         }
 
         if (message.file_type === "audio") {
-            return `<div class="mychat-media"><audio controls preload="metadata"><source src="${message.file_url}"></audio></div>`;
+            return `
+                <div class="mychat-media mychat-media-audio">
+                    <div class="mychat-file-card-head">
+                        <strong>${escapeHtml(fileName)}</strong>
+                        <span>${mediaLabel}</span>
+                    </div>
+                    <audio controls preload="metadata">
+                        <source src="${message.file_url}">
+                    </audio>
+                    ${createMediaActions(message.file_url, fileName, "audio")}
+                </div>
+            `;
         }
 
-        return `<a class="mychat-file-link" href="${message.file_url}" target="_blank" rel="noopener noreferrer">دانلود فایل</a>`;
+        return `
+            <div class="mychat-file-card">
+                <div class="mychat-file-card-head">
+                    <strong>${escapeHtml(fileName)}</strong>
+                    <span>${mediaLabel}</span>
+                </div>
+                <div class="mychat-media-actions">
+                    <a class="mychat-media-action" href="${message.file_url}" target="_blank" rel="noopener noreferrer">باز کردن</a>
+                    <a class="mychat-media-action" href="${message.file_url}" download="${escapeHtml(fileName)}" target="_blank" rel="noopener noreferrer">ذخیره</a>
+                </div>
+            </div>
+        `;
+    }
+
+    function closeMediaViewer() {
+        if (!elements.mediaViewer) {
+            return;
+        }
+
+        elements.mediaViewer.classList.add("is-hidden");
+        elements.mediaViewer.setAttribute("aria-hidden", "true");
+        elements.mediaViewerBody.innerHTML = "";
+        elements.mediaViewerTitle.textContent = "رسانه";
+        elements.mediaDownload.setAttribute("href", "#");
+        elements.mediaDownload.removeAttribute("download");
+    }
+
+    function openMediaViewer(type, fileUrl, fileName) {
+        if (!elements.mediaViewer || !fileUrl) {
+            return;
+        }
+
+        let content = `<iframe src="${fileUrl}" title="${escapeHtml(fileName)}" loading="lazy"></iframe>`;
+
+        if (type === "image") {
+            content = `<img src="${fileUrl}" alt="${escapeHtml(fileName)}">`;
+        } else if (type === "video") {
+            content = `<video controls autoplay playsinline><source src="${fileUrl}"></video>`;
+        } else if (type === "audio") {
+            content = `<div class="mychat-media-viewer-audio"><strong>${escapeHtml(fileName)}</strong><audio controls autoplay preload="metadata"><source src="${fileUrl}"></audio></div>`;
+        }
+
+        elements.mediaViewerBody.innerHTML = content;
+        elements.mediaViewerTitle.textContent = fileName || "رسانه";
+        elements.mediaDownload.setAttribute("href", fileUrl);
+        elements.mediaDownload.setAttribute("download", fileName || "file");
+        elements.mediaViewer.classList.remove("is-hidden");
+        elements.mediaViewer.setAttribute("aria-hidden", "false");
     }
 
     function getReplySummary(message) {
@@ -820,10 +947,14 @@
         }
 
         const isImage = file.type.startsWith("image/");
-        const imageMarkup = isImage ? `<img src="${URL.createObjectURL(file)}" alt="preview">` : "";
+        const isVideo = file.type.startsWith("video/");
+        const isAudio = file.type.startsWith("audio/");
+        const previewMarkup = isImage
+            ? `<img src="${URL.createObjectURL(file)}" alt="preview">`
+            : `<div class="mychat-file-preview-icon">${isVideo ? "ویدیو" : isAudio ? "صدا" : "فایل"}</div>`;
 
         elements.filePreview.innerHTML = `
-            ${imageMarkup}
+            ${previewMarkup}
             <div class="mychat-file-meta">
                 <strong class="mychat-file-name">${escapeHtml(file.name)}</strong>
                 <span>${escapeHtml(file.type || "file")}</span>
@@ -903,10 +1034,37 @@
     elements.sidebarToggle.addEventListener("click", openSidebar);
     elements.sidebarClose.addEventListener("click", closeSidebar);
     elements.sidebarOverlay.addEventListener("click", closeSidebar);
+    elements.messages.addEventListener("click", (event) => {
+        const mediaButton = event.target.closest("[data-media-open]");
+
+        if (!mediaButton) {
+            return;
+        }
+
+        openMediaViewer(
+            mediaButton.dataset.mediaOpen,
+            mediaButton.dataset.mediaUrl,
+            decodeDataValue(mediaButton.dataset.mediaName) || getFileNameFromUrl(mediaButton.dataset.mediaUrl)
+        );
+    });
     elements.messages.addEventListener("touchstart", handleSwipeStart, { passive: true });
     elements.messages.addEventListener("touchmove", handleSwipeMove, { passive: false });
     elements.messages.addEventListener("touchend", handleSwipeEnd, { passive: true });
     elements.messages.addEventListener("touchcancel", resetSwipeGesture, { passive: true });
+
+    if (elements.mediaViewer) {
+        elements.mediaViewer.addEventListener("click", (event) => {
+            if (event.target.closest("[data-media-close]")) {
+                closeMediaViewer();
+            }
+        });
+
+        document.addEventListener("keydown", (event) => {
+            if (event.key === "Escape" && !elements.mediaViewer.classList.contains("is-hidden")) {
+                closeMediaViewer();
+            }
+        });
+    }
 
     if (elements.themeToggle) {
         elements.themeToggle.addEventListener("click", async () => {

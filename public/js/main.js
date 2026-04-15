@@ -27,6 +27,7 @@
         token: "mychat_token",
         userId: "mychat_user_id",
         username: "mychat_username",
+        themePreference: "mychat_theme_preference",
         rememberedUsername: "mychat_remembered_username",
         rememberedPassword: "mychat_remembered_password",
         rememberCredentials: "mychat_remember_credentials",
@@ -43,19 +44,22 @@
         "#ef6c00",
     ];
 
-    function isMobileEnvironment() {
+    function canUseEnterToSend() {
         const userAgent = navigator.userAgent || "";
         const hasMobileUserAgent = /Android|iPhone|iPad|iPod|Mobile|Windows Phone/i.test(userAgent);
         const hasCoarsePointer = window.matchMedia("(pointer: coarse)").matches;
-        const hasNarrowViewport = window.matchMedia("(max-width: 920px)").matches;
+        const hasFinePointer = window.matchMedia("(pointer: fine)").matches;
+        const canHover = window.matchMedia("(hover: hover)").matches;
+        const touchPoints = navigator.maxTouchPoints || 0;
 
-        return hasMobileUserAgent || hasCoarsePointer || navigator.maxTouchPoints > 0 || hasNarrowViewport;
+        return !hasMobileUserAgent && hasFinePointer && canHover && !hasCoarsePointer && touchPoints === 0;
     }
 
     const state = {
         token: localStorage.getItem(storageKeys.token) || "",
         userId: Number(localStorage.getItem(storageKeys.userId) || 0),
         username: localStorage.getItem(storageKeys.username) || "",
+        themePreference: localStorage.getItem(storageKeys.themePreference) || "light",
         lastId: 0,
         rooms: [],
         users: [],
@@ -79,6 +83,7 @@
         headerTitle: document.getElementById("mychat-header-title"),
         headerSubtitle: document.getElementById("mychat-header-subtitle"),
         avatarLetter: document.getElementById("mychat-avatar-letter"),
+        themeToggle: document.getElementById("mychat-theme-toggle"),
         logoutButton: document.getElementById("mychat-logout-btn"),
         sidebar: document.getElementById("mychat-sidebar"),
         sidebarToggle: document.getElementById("mychat-sidebar-toggle"),
@@ -101,10 +106,38 @@
         state.token = session.token;
         state.userId = Number(session.userId);
         state.username = session.username;
+        state.themePreference = session.themePreference || state.themePreference || "light";
 
         localStorage.setItem(storageKeys.token, state.token);
         localStorage.setItem(storageKeys.userId, String(state.userId));
         localStorage.setItem(storageKeys.username, state.username);
+        localStorage.setItem(storageKeys.themePreference, state.themePreference);
+    }
+
+    function applyTheme(themePreference) {
+        state.themePreference = themePreference === "dark" ? "dark" : "light";
+        root.dataset.theme = state.themePreference;
+        localStorage.setItem(storageKeys.themePreference, state.themePreference);
+
+        if (elements.themeToggle) {
+            elements.themeToggle.setAttribute("aria-label", state.themePreference === "dark" ? "فعال‌سازی تم روشن" : "فعال‌سازی تم تیره");
+            elements.themeToggle.title = state.themePreference === "dark" ? "تم روشن" : "تم تیره";
+        }
+    }
+
+    async function persistThemePreference(themePreference) {
+        if (!state.token || !state.userId) {
+            return;
+        }
+
+        await request("preferences", {
+            method: "POST",
+            headers: { ...getHeaders({ "Content-Type": "application/json" }) },
+            body: JSON.stringify({
+                user_id: state.userId,
+                theme_preference: themePreference,
+            }),
+        });
     }
 
     function syncRememberedCredentials() {
@@ -175,11 +208,13 @@
         localStorage.removeItem(storageKeys.token);
         localStorage.removeItem(storageKeys.userId);
         localStorage.removeItem(storageKeys.username);
+        localStorage.removeItem(storageKeys.themePreference);
         renderContacts();
         renderEmpty();
         resetComposer();
         closeSidebar();
         elements.loginStatus.textContent = "";
+        applyTheme("light");
         setScreen("login");
     }
 
@@ -621,7 +656,8 @@
             });
 
             syncRememberedCredentials();
-            setSession({ token: data.token, userId: data.user_id, username: data.username });
+            setSession({ token: data.token, userId: data.user_id, username: data.username, themePreference: data.theme_preference });
+            applyTheme(data.theme_preference);
             elements.loginForm.reset();
             restoreRememberedCredentials();
             await bootstrapChat();
@@ -659,6 +695,20 @@
     elements.sidebarToggle.addEventListener("click", openSidebar);
     elements.sidebarClose.addEventListener("click", closeSidebar);
     elements.sidebarOverlay.addEventListener("click", closeSidebar);
+
+    if (elements.themeToggle) {
+        elements.themeToggle.addEventListener("click", async () => {
+            const previousTheme = state.themePreference;
+            const nextTheme = state.themePreference === "dark" ? "light" : "dark";
+            applyTheme(nextTheme);
+
+            try {
+                await persistThemePreference(nextTheme);
+            } catch (error) {
+                applyTheme(previousTheme);
+            }
+        });
+    }
 
     elements.composer.addEventListener("submit", async (event) => {
         event.preventDefault();
@@ -713,7 +763,7 @@
 
     elements.messageInput.addEventListener("input", resizeComposer);
     elements.messageInput.addEventListener("keydown", (event) => {
-        if (!isMobileEnvironment() && !event.isComposing && event.key === "Enter" && !event.shiftKey) {
+        if (canUseEnterToSend() && !event.isComposing && event.key === "Enter" && !event.shiftKey) {
             event.preventDefault();
             elements.composer.requestSubmit();
         }
@@ -726,6 +776,7 @@
     });
 
     restoreRememberedCredentials();
+    applyTheme(state.themePreference);
     resizeComposer();
     renderContacts();
 

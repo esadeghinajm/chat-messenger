@@ -13,6 +13,7 @@ function mychat_install() {
         username varchar(50) NOT NULL,
         password varchar(255) NOT NULL,
         last_token varchar(128) NOT NULL DEFAULT '',
+        theme_preference varchar(20) NOT NULL DEFAULT 'light',
         created_at datetime DEFAULT CURRENT_TIMESTAMP,
         PRIMARY KEY (id),
         UNIQUE KEY username (username)

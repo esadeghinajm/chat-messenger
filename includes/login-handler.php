@@ -2,6 +2,10 @@
 
 if (!defined('ABSPATH')) exit;
 
+function mychat_normalize_theme_preference($theme) {
+    return $theme === 'dark' ? 'dark' : 'light';
+}
+
 function mychat_get_request_data(WP_REST_Request $request) {
     $params = $request->get_json_params();
 
@@ -104,6 +108,33 @@ function mychat_api_login(WP_REST_Request $request) {
         'token' => $token,
         'user_id' => (int) $user->id,
         'username' => $user->username,
+        'theme_preference' => mychat_normalize_theme_preference($user->theme_preference ?? 'light'),
+    ), 200);
+}
+
+function mychat_api_update_preferences(WP_REST_Request $request) {
+    global $wpdb;
+
+    $user = mychat_get_authenticated_user($request);
+
+    if (is_wp_error($user)) {
+        return $user;
+    }
+
+    $params = mychat_get_request_data($request);
+    $theme_preference = mychat_normalize_theme_preference(sanitize_key((string) ($params['theme_preference'] ?? 'light')));
+
+    $wpdb->update(
+        $wpdb->prefix . 'chat_users',
+        array('theme_preference' => $theme_preference),
+        array('id' => $user->id),
+        array('%s'),
+        array('%d')
+    );
+
+    return new WP_REST_Response(array(
+        'status' => 'success',
+        'theme_preference' => $theme_preference,
     ), 200);
 }
 

@@ -73,13 +73,32 @@
                         </div>
                     </div>
 
-                    <button type="button" class="mychat-icon-btn" id="mychat-logout-btn" aria-label="خروج">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M15 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h9"></path>
-                            <path d="M10 12h10"></path>
-                            <path d="M17 7l5 5-5 5"></path>
-                        </svg>
-                    </button>
+                    <div class="mychat-header-actions">
+                        <button type="button" class="mychat-icon-btn" id="mychat-theme-toggle" aria-label="تغییر تم">
+                            <svg class="mychat-theme-icon mychat-theme-icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                <circle cx="12" cy="12" r="4"></circle>
+                                <path d="M12 2v2"></path>
+                                <path d="M12 20v2"></path>
+                                <path d="m4.93 4.93 1.41 1.41"></path>
+                                <path d="m17.66 17.66 1.41 1.41"></path>
+                                <path d="M2 12h2"></path>
+                                <path d="M20 12h2"></path>
+                                <path d="m6.34 17.66-1.41 1.41"></path>
+                                <path d="m19.07 4.93-1.41 1.41"></path>
+                            </svg>
+                            <svg class="mychat-theme-icon mychat-theme-icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M21 12.79A9 9 0 1 1 11.21 3c0 3.03 1.2 5.93 3.34 8.07A11.4 11.4 0 0 0 21 12.79Z"></path>
+                            </svg>
+                        </button>
+
+                        <button type="button" class="mychat-icon-btn" id="mychat-logout-btn" aria-label="خروج">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M15 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h9"></path>
+                                <path d="M10 12h10"></path>
+                                <path d="M17 7l5 5-5 5"></path>
+                            </svg>
+                        </button>
+                    </div>
                 </header>
 
                 <div class="mychat-messages" id="mychat-messages" aria-live="polite"></div>

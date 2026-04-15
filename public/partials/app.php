@@ -121,7 +121,7 @@
                         <div id="mychat-reply-preview" class="mychat-reply-preview is-hidden"></div>
                         <!-- Selected attachment preview; hidden until a file is chosen. -->
                         <div id="mychat-file-preview" class="mychat-file-preview is-hidden"></div>
-                        <textarea id="mychat-message-input" name="message" rows="1" placeholder="پیام خود رو بنویسید"></textarea>
+                        <textarea id="mychat-message-input" name="message" rows="1" placeholder="پیام خود رو بنویسید" enterkeyhint="enter"></textarea>
                     </div>
 
                     <label class="mychat-icon-btn mychat-file-btn" for="mychat-attachment" aria-label="ضمیمه فایل">

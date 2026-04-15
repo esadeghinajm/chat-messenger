@@ -502,6 +502,25 @@ body {
     border-radius: 16px;
     box-shadow: 0 8px 18px rgba(20, 49, 70, 0.08);
     animation: mychat-rise 0.2s ease;
+    position: relative;
+    transition: transform 0.18s ease;
+    touch-action: pan-y;
+}
+
+.mychat-message::before {
+    content: "↩";
+    position: absolute;
+    left: -26px;
+    top: 50%;
+    transform: translateY(-50%);
+    opacity: 0;
+    color: var(--mychat-accent-dark);
+    font-size: 18px;
+    transition: opacity 0.18s ease;
+}
+
+.mychat-message.is-swiping::before {
+    opacity: 1;
 }
 
 .mychat-message.is-sent {
@@ -568,17 +587,6 @@ body {
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-}
-
-.mychat-reply-trigger {
-    appearance: none;
-    border: 0;
-    background: transparent;
-    color: var(--mychat-muted);
-    font: inherit;
-    cursor: pointer;
-    padding: 0;
-    line-height: 1;
 }
 
 .mychat-media {

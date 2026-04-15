@@ -73,6 +73,7 @@
         isRefreshingContacts: false,
         pollAbortController: null,
         isPolling: false,
+        swipeGesture: null,
     };
 
     const elements = {
@@ -402,6 +403,114 @@
         `;
     }
 
+    function activateReplyFromMessage(messageItem) {
+        if (!messageItem) {
+            return;
+        }
+
+        setReplyTarget({
+            id: Number(messageItem.dataset.id || 0),
+            username: messageItem.dataset.username || "پیام",
+            summary: messageItem.dataset.summary || "پیام",
+        });
+        messageItem.classList.remove("is-swiping");
+        messageItem.style.transform = "";
+        elements.messageInput.focus();
+    }
+
+    function resetSwipeGesture() {
+        if (state.swipeGesture?.messageItem) {
+            state.swipeGesture.messageItem.classList.remove("is-swiping");
+            state.swipeGesture.messageItem.style.transform = "";
+        }
+
+        state.swipeGesture = null;
+    }
+
+    function getTouchPoint(event) {
+        if (event.touches && event.touches.length > 0) {
+            return event.touches[0];
+        }
+
+        if (event.changedTouches && event.changedTouches.length > 0) {
+            return event.changedTouches[0];
+        }
+
+        return null;
+    }
+
+    function handleSwipeStart(event) {
+        const point = getTouchPoint(event);
+        const messageItem = event.target.closest(".mychat-message");
+
+        if (!point || !messageItem) {
+            resetSwipeGesture();
+            return;
+        }
+
+        state.swipeGesture = {
+            messageItem,
+            startX: point.clientX,
+            startY: point.clientY,
+            deltaX: 0,
+            hasLockedDirection: false,
+            isHorizontal: false,
+        };
+    }
+
+    function handleSwipeMove(event) {
+        if (!state.swipeGesture) {
+            return;
+        }
+
+        const point = getTouchPoint(event);
+
+        if (!point) {
+            return;
+        }
+
+        const deltaX = point.clientX - state.swipeGesture.startX;
+        const deltaY = point.clientY - state.swipeGesture.startY;
+
+        if (!state.swipeGesture.hasLockedDirection) {
+            if (Math.abs(deltaX) < 8 && Math.abs(deltaY) < 8) {
+                return;
+            }
+
+            state.swipeGesture.hasLockedDirection = true;
+            state.swipeGesture.isHorizontal = Math.abs(deltaX) > Math.abs(deltaY) && deltaX < 0;
+
+            if (!state.swipeGesture.isHorizontal) {
+                resetSwipeGesture();
+                return;
+            }
+        }
+
+        if (!state.swipeGesture.isHorizontal) {
+            return;
+        }
+
+        event.preventDefault();
+        state.swipeGesture.deltaX = Math.max(deltaX, -88);
+        state.swipeGesture.messageItem.classList.add("is-swiping");
+        state.swipeGesture.messageItem.style.transform = `translateX(${state.swipeGesture.deltaX}px)`;
+    }
+
+    function handleSwipeEnd() {
+        if (!state.swipeGesture) {
+            return;
+        }
+
+        const shouldReply = state.swipeGesture.isHorizontal && state.swipeGesture.deltaX <= -56;
+        const messageItem = state.swipeGesture.messageItem;
+
+        resetSwipeGesture();
+
+        if (shouldReply) {
+            activateReplyFromMessage(messageItem);
+        }
+    }
+
     function clearReplyTarget() {
         state.replyTarget = null;
 
@@ -482,7 +591,6 @@
                     <span class="mychat-author" style="--mychat-author-color: ${authorColor}">${escapeHtml(isMine ? "شما" : message.username || `کاربر ${message.user_id}`)}</span>
                     <div class="mychat-message-tools">
                         <time class="mychat-time">${escapeHtml(formatTime(message.created_at))}</time>
-                        <button type="button" class="mychat-reply-trigger" data-reply-action aria-label="ریپلای">↩</button>
                     </div>
                 </div>
                 ${createReplyMarkup(message)}
@@ -795,26 +903,10 @@
     elements.sidebarToggle.addEventListener("click", openSidebar);
     elements.sidebarClose.addEventListener("click", closeSidebar);
     elements.sidebarOverlay.addEventListener("click", closeSidebar);
-    elements.messages.addEventListener("click", (event) => {
-        const replyButton = event.target.closest("[data-reply-action]");
-
-        if (!replyButton) {
-            return;
-        }
-
-        const messageItem = replyButton.closest(".mychat-message");
-
-        if (!messageItem) {
-            return;
-        }
-
-        setReplyTarget({
-            id: Number(messageItem.dataset.id || 0),
-            username: messageItem.dataset.username || "پیام",
-            summary: messageItem.dataset.summary || "پیام",
-        });
-        elements.messageInput.focus();
-    });
+    elements.messages.addEventListener("touchstart", handleSwipeStart, { passive: true });
+    elements.messages.addEventListener("touchmove", handleSwipeMove, { passive: false });
+    elements.messages.addEventListener("touchend", handleSwipeEnd, { passive: true });
+    elements.messages.addEventListener("touchcancel", resetSwipeGesture, { passive: true });
 
     if (elements.themeToggle) {
         elements.themeToggle.addEventListener("click", async () => {
@@ -887,6 +979,11 @@
 
     elements.messageInput.addEventListener("input", resizeComposer);
     elements.messageInput.addEventListener("keydown", (event) => {
+        if (!canUseEnterToSend() && event.key === "Enter") {
+            event.stopPropagation();
+            return;
+        }
+
         if (canUseEnterToSend() && !event.isComposing && event.key === "Enter" && !event.shiftKey) {
             event.preventDefault();
             elements.composer.requestSubmit();

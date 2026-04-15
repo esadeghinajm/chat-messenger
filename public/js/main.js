@@ -32,7 +32,25 @@
         rememberCredentials: "mychat_remember_credentials",
     };
 
-    const isTouchDevice = window.matchMedia("(pointer: coarse)").matches || navigator.maxTouchPoints > 0;
+    const colorPalette = [
+        "#8e44ec",
+        "#d2691e",
+        "#00897b",
+        "#c62828",
+        "#1565c0",
+        "#6a1b9a",
+        "#2e7d32",
+        "#ef6c00",
+    ];
+
+    function isMobileEnvironment() {
+        const userAgent = navigator.userAgent || "";
+        const hasMobileUserAgent = /Android|iPhone|iPad|iPod|Mobile|Windows Phone/i.test(userAgent);
+        const hasCoarsePointer = window.matchMedia("(pointer: coarse)").matches;
+        const hasNarrowViewport = window.matchMedia("(max-width: 920px)").matches;
+
+        return hasMobileUserAgent || hasCoarsePointer || navigator.maxTouchPoints > 0 || hasNarrowViewport;
+    }
 
     const state = {
         token: localStorage.getItem(storageKeys.token) || "",
@@ -44,7 +62,7 @@
         activeConversation: {
             type: "global",
             recipientId: 0,
-            title: "اتاق همگانی",
+            title: "دورهمی",
             subtitle: "چت عمومی",
         },
         isRefreshingContacts: false,
@@ -150,7 +168,7 @@
         state.activeConversation = {
             type: "global",
             recipientId: 0,
-            title: "اتاق همگانی",
+            title: "دورهمی",
             subtitle: "چت عمومی",
         };
         stopPolling();
@@ -216,6 +234,18 @@
 
     function formatUnreadCount(count) {
         return count > 99 ? "99+" : String(count);
+    }
+
+    function getAuthorColorSeed(message) {
+        const source = String(message.username || message.user_id || "0");
+        let hash = 0;
+
+        for (let index = 0; index < source.length; index += 1) {
+            hash = ((hash << 5) - hash) + source.charCodeAt(index);
+            hash |= 0;
+        }
+
+        return colorPalette[Math.abs(hash) % colorPalette.length];
     }
 
     function getUnreadCountForConversation(type, recipientId) {
@@ -314,12 +344,13 @@
 
             const item = document.createElement("article");
             const isMine = Number(message.user_id) === state.userId;
+            const authorColor = isMine ? "var(--mychat-accent-dark)" : getAuthorColorSeed(message);
             item.className = `mychat-message ${isMine ? "is-sent" : "is-received"}`;
             item.dataset.id = String(message.id);
 
             item.innerHTML = `
                 <div class="mychat-message-head">
-                    <span class="mychat-author">${escapeHtml(isMine ? "شما" : message.username || `کاربر ${message.user_id}`)}</span>
+                    <span class="mychat-author" style="--mychat-author-color: ${authorColor}">${escapeHtml(isMine ? "شما" : message.username || `کاربر ${message.user_id}`)}</span>
                     <time class="mychat-time">${escapeHtml(formatTime(message.created_at))}</time>
                 </div>
                 ${createMediaMarkup(message)}
@@ -356,7 +387,7 @@
             <button type="button" class="mychat-room-item ${activeKey === "global" ? "is-active" : ""}" data-type="global" data-recipient-id="0">
                 <span class="mychat-room-avatar">#</span>
                 <span class="mychat-room-copy">
-                    <strong>اتاق همگانی</strong>
+                    <strong>دورهمی</strong>
                     <small>چت عمومی بین همه کاربران</small>
                 </span>
                 ${globalUnreadCount > 0 ? `<span class="mychat-room-badge" aria-label="${formatUnreadCount(globalUnreadCount)} پیام نخوانده">${formatUnreadCount(globalUnreadCount)}</span>` : ""}
@@ -471,7 +502,7 @@
             state.activeConversation = {
                 type: "global",
                 recipientId: 0,
-                title: "اتاق همگانی",
+                title: "دورهمی",
                 subtitle: "چت عمومی",
             };
         }
@@ -682,7 +713,7 @@
 
     elements.messageInput.addEventListener("input", resizeComposer);
     elements.messageInput.addEventListener("keydown", (event) => {
-        if (!isTouchDevice && event.key === "Enter" && !event.shiftKey) {
+        if (!isMobileEnvironment() && !event.isComposing && event.key === "Enter" && !event.shiftKey) {
             event.preventDefault();
             elements.composer.requestSubmit();
         }

@@ -146,7 +146,7 @@ function mychat_get_messages_sql_parts($room_context, $current_user_id) {
 
     return array(
         'where' => $wpdb->prepare("m.room_type = %s", 'global'),
-        'label' => 'اتاق همگانی',
+        'label' => 'دورهمی',
     );
 }
 
@@ -185,7 +185,7 @@ function mychat_api_get_contacts(WP_REST_Request $request) {
             array(
                 'id' => 'global',
                 'type' => 'global',
-                'title' => 'اتاق همگانی',
+                'title' => 'دورهمی',
                 'unread_count' => mychat_get_unread_count((int) $user->id, 'global', 0, $last_seen_map['global'] ?? 0),
             ),
         ),

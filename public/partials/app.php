@@ -67,7 +67,7 @@
                         <div class="mychat-header-meta">
                             <div class="mychat-avatar" id="mychat-avatar-letter">G</div>
                             <div>
-                                <strong id="mychat-header-title">اتاق همگانی</strong>
+                                <strong id="mychat-header-title">دورهمی</strong>
                                 <span id="mychat-header-subtitle">اتصال برقرار است</span>
                             </div>
                         </div>
@@ -93,7 +93,7 @@
 
                     <div class="mychat-input-wrap">
                         <div id="mychat-file-preview" class="mychat-file-preview is-hidden"></div>
-                        <textarea id="mychat-message-input" name="message" rows="1" placeholder="پیام خود را بنویسید..."></textarea>
+                        <textarea id="mychat-message-input" name="message" rows="1" placeholder="پیام خود رو بنویسید"></textarea>
                     </div>
 
                     <label class="mychat-icon-btn mychat-file-btn" for="mychat-attachment" aria-label="ضمیمه فایل">

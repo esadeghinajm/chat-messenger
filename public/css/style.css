@@ -453,7 +453,7 @@ body {
 .mychat-author {
     font-size: 11px;
     font-weight: 700;
-    color: var(--mychat-accent);
+    color: var(--mychat-author-color, var(--mychat-accent));
 }
 
 .mychat-time {
@@ -523,13 +523,16 @@ body {
 .mychat-composer textarea {
     min-height: 46px;
     max-height: 120px;
-    padding: 12px 14px;
+    padding: 11px 14px;
     text-align: right;
+    line-height: 24px;
+    overflow-y: hidden;
     resize: none;
 }
 
 .mychat-composer textarea::placeholder {
-    text-align: center;
+    text-align: right;
+    line-height: 24px;
 }
 
 .mychat-file-preview {
@@ -579,6 +582,9 @@ body {
     width: 48px;
     height: 48px;
     border-radius: 18px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     color: #fff;
     background: linear-gradient(135deg, var(--mychat-accent), var(--mychat-accent-dark));
     box-shadow: 0 14px 28px rgba(35, 149, 211, 0.28);

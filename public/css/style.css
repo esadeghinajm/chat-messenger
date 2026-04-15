@@ -1,18 +1,18 @@
 :root {
-    --mychat-bg: #6ea3c4;
-    --mychat-bg-dark: #4f7e9d;
-    --mychat-surface: rgba(255, 255, 255, 0.9);
-    --mychat-panel: rgba(243, 248, 252, 0.96);
-    --mychat-panel-strong: rgba(79, 126, 157, 0.88);
-    --mychat-line: rgba(35, 52, 68, 0.12);
-    --mychat-text: #183145;
-    --mychat-muted: #68849a;
-    --mychat-sent: #e4f8c8;
+    --mychat-bg: #6b2fb2;
+    --mychat-bg-dark: #34145d;
+    --mychat-surface: rgba(255, 255, 255, 0.92);
+    --mychat-panel: rgba(250, 245, 255, 0.96);
+    --mychat-panel-strong: rgba(72, 31, 125, 0.9);
+    --mychat-line: rgba(66, 34, 98, 0.16);
+    --mychat-text: #2f174a;
+    --mychat-muted: #8569a3;
+    --mychat-sent: #f7e8a6;
     --mychat-received: #ffffff;
-    --mychat-accent: #2395d3;
-    --mychat-accent-dark: #167ab0;
+    --mychat-accent: #8e44ec;
+    --mychat-accent-dark: #d4a72c;
     --mychat-danger: #dd5b53;
-    --mychat-shadow: 0 20px 50px rgba(19, 47, 70, 0.18);
+    --mychat-shadow: 0 20px 50px rgba(35, 15, 61, 0.22);
     --mychat-font: Tahoma, Arial, "Segoe UI", sans-serif;
 }
 
@@ -24,6 +24,7 @@ body {
 
 body {
     background: var(--mychat-bg-dark);
+    overflow: hidden;
 }
 
 .mychat-app,
@@ -34,8 +35,9 @@ body {
 .mychat-app {
     font-family: var(--mychat-font);
     color: var(--mychat-text);
-    min-height: 100svh;
+    height: 100svh;
     width: 100%;
+    overflow: hidden;
     background-color: var(--mychat-bg);
     background-image:
         radial-gradient(circle at 20% 20%, rgba(255, 255, 255, 0.18) 0, rgba(255, 255, 255, 0.18) 2px, transparent 2px),
@@ -46,7 +48,7 @@ body {
 }
 
 .mychat-screen {
-    min-height: 100svh;
+    height: 100svh;
 }
 
 .mychat-screen.is-hidden {
@@ -108,6 +110,18 @@ body {
     gap: 14px;
 }
 
+.mychat-check {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--mychat-muted);
+    font-size: 13px;
+}
+
+.mychat-check input {
+    margin: 0;
+}
+
 .mychat-field {
     display: grid;
     gap: 8px;
@@ -166,11 +180,11 @@ body {
 
 .mychat-shell {
     position: relative;
-    min-height: 100svh;
+    height: 100svh;
     width: min(100%, 1160px);
     margin: 0 auto;
     overflow: hidden;
-    background: rgba(219, 233, 242, 0.24);
+    background: rgba(244, 234, 255, 0.22);
     backdrop-filter: blur(10px);
     box-shadow: var(--mychat-shadow);
 }
@@ -255,7 +269,7 @@ body {
 }
 
 .mychat-room-item.is-active {
-    background: rgba(35, 149, 211, 0.14);
+    background: rgba(142, 68, 236, 0.14);
     transform: translateX(-2px);
 }
 
@@ -267,9 +281,26 @@ body {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    background: rgba(35, 149, 211, 0.18);
+    background: rgba(142, 68, 236, 0.16);
     color: var(--mychat-accent-dark);
     font-weight: 700;
+    flex-shrink: 0;
+}
+
+.mychat-room-badge {
+    min-width: 24px;
+    height: 24px;
+    padding: 0 7px;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin-inline-start: auto;
+    background: linear-gradient(135deg, #f5d46a, var(--mychat-accent-dark));
+    color: #492500;
+    font-size: 11px;
+    font-weight: 700;
+    box-shadow: 0 8px 18px rgba(212, 167, 44, 0.28);
     flex-shrink: 0;
 }
 
@@ -292,23 +323,27 @@ body {
 }
 
 .mychat-main {
-    min-height: 100svh;
-    display: flex;
-    flex-direction: column;
+    height: 100svh;
+    min-height: 0;
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    overflow: hidden;
 }
 
 .mychat-header {
     position: sticky;
     top: 0;
     z-index: 4;
+    flex-shrink: 0;
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 12px;
     padding: 12px 14px;
-    background: rgba(72, 116, 146, 0.92);
+    background: rgba(72, 31, 125, 0.92);
     color: #fff;
     backdrop-filter: blur(16px);
+    box-shadow: 0 10px 24px rgba(20, 49, 70, 0.12);
 }
 
 .mychat-header-side {
@@ -366,13 +401,14 @@ body {
 }
 
 .mychat-messages {
-    flex: 1;
     display: flex;
     flex-direction: column;
     gap: 8px;
     padding: 14px 10px 18px;
+    min-height: 0;
     overflow-y: auto;
     scroll-behavior: smooth;
+    overscroll-behavior: contain;
 }
 
 .mychat-empty {
@@ -417,7 +453,7 @@ body {
 .mychat-author {
     font-size: 11px;
     font-weight: 700;
-    color: #2a78aa;
+    color: var(--mychat-accent);
 }
 
 .mychat-time {
@@ -459,8 +495,6 @@ body {
 }
 
 .mychat-composer {
-    position: sticky;
-    bottom: 0;
     z-index: 3;
     display: flex;
     align-items: flex-end;
@@ -473,7 +507,7 @@ body {
 
 .mychat-file-btn {
     color: var(--mychat-accent-dark);
-    background: rgba(35, 149, 211, 0.12);
+    background: rgba(142, 68, 236, 0.12);
 }
 
 .mychat-composer input[type="file"] {
@@ -490,7 +524,12 @@ body {
     min-height: 46px;
     max-height: 120px;
     padding: 12px 14px;
+    text-align: right;
     resize: none;
+}
+
+.mychat-composer textarea::placeholder {
+    text-align: center;
 }
 
 .mychat-file-preview {
@@ -589,6 +628,7 @@ body {
 
     .mychat-main {
         min-width: 0;
+        height: 100svh;
         border-right: 1px solid rgba(255, 255, 255, 0.12);
     }
 

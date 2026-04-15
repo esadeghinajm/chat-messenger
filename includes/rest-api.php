@@ -32,4 +32,10 @@ add_action('rest_api_init', function () {
         'permission_callback' => '__return_true'
     ]);
 
+    register_rest_route('chat/v1', '/seen', [
+        'methods'  => 'POST',
+        'callback' => 'mychat_api_mark_seen',
+        'permission_callback' => '__return_true'
+    ]);
+
 });

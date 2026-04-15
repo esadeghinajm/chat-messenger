@@ -35,8 +35,22 @@ function mychat_install() {
         KEY created_at (created_at)
     ) {$charset};";
 
+    $table_reads = $wpdb->prefix . 'chat_reads';
+    $sql_reads = "CREATE TABLE {$table_reads} (
+        id mediumint(9) NOT NULL AUTO_INCREMENT,
+        user_id mediumint(9) NOT NULL,
+        room_type varchar(20) NOT NULL DEFAULT 'global',
+        recipient_id mediumint(9) NOT NULL DEFAULT 0,
+        last_seen_id mediumint(9) NOT NULL DEFAULT 0,
+        updated_at datetime DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (id),
+        UNIQUE KEY user_room (user_id, room_type, recipient_id),
+        KEY last_seen_id (last_seen_id)
+    ) {$charset};";
+
     require_once ABSPATH . 'wp-admin/includes/upgrade.php';
     dbDelta($sql_users);
     dbDelta($sql_messages);
+    dbDelta($sql_reads);
     update_option('mychat_db_version', MYCHAT_VERSION);
 }

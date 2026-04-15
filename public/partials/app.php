@@ -11,8 +11,7 @@
                     </svg>
                 </span>
                 <div>
-                    <h2>بوگو</h2>
-                    <p>ورود امن با نشست یکتا</p>
+                    <h2>ورود به بوگو</h2>
                 </div>
             </div>
 
@@ -25,7 +24,11 @@
                     <span>رمز عبور</span>
                     <input type="password" name="password" autocomplete="current-password" required>
                 </label>
-                <button type="submit" class="mychat-primary-btn">ورود به گفتگو</button>
+                <label class="mychat-check">
+                    <input type="checkbox" name="remember_credentials" id="mychat-remember-credentials">
+                    <span>نام کاربری و رمز عبور ذخیره شود</span>
+                </label>
+                <button type="submit" class="mychat-primary-btn">ورود</button>
                 <p class="mychat-status" id="mychat-login-status" aria-live="polite"></p>
             </form>
         </div>
@@ -37,7 +40,6 @@
                 <div class="mychat-sidebar-head">
                     <div>
                         <strong>گفتگوها</strong>
-                        <span>اتاق همگانی و کاربران</span>
                     </div>
                     <button type="button" class="mychat-icon-btn mychat-sidebar-close" id="mychat-sidebar-close" aria-label="بستن فهرست گفتگوها">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -83,23 +85,23 @@
                 <div class="mychat-messages" id="mychat-messages" aria-live="polite"></div>
 
                 <form id="mychat-composer" class="mychat-composer" enctype="multipart/form-data">
-                    <label class="mychat-icon-btn mychat-file-btn" for="mychat-attachment" aria-label="ضمیمه فایل">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M21.4 11.1l-8.49 8.49a5 5 0 0 1-7.07-7.07l9.19-9.2a3.5 3.5 0 0 1 4.95 4.95l-9.2 9.19a2 2 0 1 1-2.82-2.82l8.48-8.49"></path>
+                    <button type="submit" class="mychat-send-btn" aria-label="ارسال">
+                        <svg viewBox="0 0 24 24" fill="currentColor">
+                            <path d="M21.7 2.29a1 1 0 0 0-1.05-.16L2.65 9.13a1 1 0 0 0 .09 1.87l7.11 2.37 2.38 7.11a1 1 0 0 0 .93.68h.05a1 1 0 0 0 .91-.78l7.75-17.01a1 1 0 0 0-.17-1.08Z"></path>
                         </svg>
-                    </label>
-                    <input id="mychat-attachment" name="attachment" type="file" accept="image/*,video/*,audio/*">
+                    </button>
 
                     <div class="mychat-input-wrap">
                         <div id="mychat-file-preview" class="mychat-file-preview is-hidden"></div>
                         <textarea id="mychat-message-input" name="message" rows="1" placeholder="پیام خود را بنویسید..."></textarea>
                     </div>
 
-                    <button type="submit" class="mychat-send-btn" aria-label="ارسال">
-                        <svg viewBox="0 0 24 24" fill="currentColor">
-                            <path d="M21.7 2.29a1 1 0 0 0-1.05-.16L2.65 9.13a1 1 0 0 0 .09 1.87l7.11 2.37 2.38 7.11a1 1 0 0 0 .93.68h.05a1 1 0 0 0 .91-.78l7.75-17.01a1 1 0 0 0-.17-1.08Z"></path>
+                    <label class="mychat-icon-btn mychat-file-btn" for="mychat-attachment" aria-label="ضمیمه فایل">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M21.4 11.1l-8.49 8.49a5 5 0 0 1-7.07-7.07l9.19-9.2a3.5 3.5 0 0 1 4.95 4.95l-9.2 9.19a2 2 0 1 1-2.82-2.82l8.48-8.49"></path>
                         </svg>
-                    </button>
+                    </label>
+                    <input id="mychat-attachment" name="attachment" type="file" accept="image/*,video/*,audio/*">
                 </form>
             </div>
         </div>

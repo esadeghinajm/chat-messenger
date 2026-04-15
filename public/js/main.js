@@ -27,7 +27,12 @@
         token: "mychat_token",
         userId: "mychat_user_id",
         username: "mychat_username",
+        rememberedUsername: "mychat_remembered_username",
+        rememberedPassword: "mychat_remembered_password",
+        rememberCredentials: "mychat_remember_credentials",
     };
+
+    const isTouchDevice = window.matchMedia("(pointer: coarse)").matches || navigator.maxTouchPoints > 0;
 
     const state = {
         token: localStorage.getItem(storageKeys.token) || "",
@@ -42,6 +47,7 @@
             title: "اتاق همگانی",
             subtitle: "چت عمومی",
         },
+        isRefreshingContacts: false,
         pollAbortController: null,
         isPolling: false,
     };
@@ -51,6 +57,7 @@
         chatScreen: root.querySelector('[data-screen="chat"]'),
         loginForm: document.getElementById("mychat-login-form"),
         loginStatus: document.getElementById("mychat-login-status"),
+        rememberCredentials: document.getElementById("mychat-remember-credentials"),
         headerTitle: document.getElementById("mychat-header-title"),
         headerSubtitle: document.getElementById("mychat-header-subtitle"),
         avatarLetter: document.getElementById("mychat-avatar-letter"),
@@ -80,6 +87,38 @@
         localStorage.setItem(storageKeys.token, state.token);
         localStorage.setItem(storageKeys.userId, String(state.userId));
         localStorage.setItem(storageKeys.username, state.username);
+    }
+
+    function syncRememberedCredentials() {
+        if (!elements.rememberCredentials) {
+            return;
+        }
+
+        if (elements.rememberCredentials.checked) {
+            localStorage.setItem(storageKeys.rememberCredentials, "1");
+            localStorage.setItem(storageKeys.rememberedUsername, elements.loginForm.elements.username.value);
+            localStorage.setItem(storageKeys.rememberedPassword, elements.loginForm.elements.password.value);
+        } else {
+            localStorage.removeItem(storageKeys.rememberCredentials);
+            localStorage.removeItem(storageKeys.rememberedUsername);
+            localStorage.removeItem(storageKeys.rememberedPassword);
+        }
+    }
+
+    function restoreRememberedCredentials() {
+        if (!elements.rememberCredentials) {
+            return;
+        }
+
+        const shouldRemember = localStorage.getItem(storageKeys.rememberCredentials) === "1";
+        elements.rememberCredentials.checked = shouldRemember;
+
+        if (!shouldRemember) {
+            return;
+        }
+
+        elements.loginForm.elements.username.value = localStorage.getItem(storageKeys.rememberedUsername) || "";
+        elements.loginForm.elements.password.value = localStorage.getItem(storageKeys.rememberedPassword) || "";
     }
 
     function closeSidebar() {
@@ -175,6 +214,33 @@
         return type === "direct" ? `direct:${recipientId}` : "global";
     }
 
+    function formatUnreadCount(count) {
+        return count > 99 ? "99+" : String(count);
+    }
+
+    function getUnreadCountForConversation(type, recipientId) {
+        if (type === "direct") {
+            const user = state.users.find((item) => Number(item.id) === Number(recipientId));
+            return Number(user?.unread_count || 0);
+        }
+
+        const room = state.rooms.find((item) => item.type === "global");
+        return Number(room?.unread_count || 0);
+    }
+
+    function setUnreadCountForConversation(type, recipientId, count) {
+        if (type === "direct") {
+            state.users = state.users.map((user) => Number(user.id) === Number(recipientId)
+                ? { ...user, unread_count: count }
+                : user);
+            return;
+        }
+
+        state.rooms = state.rooms.map((room) => room.type === "global"
+            ? { ...room, unread_count: count }
+            : room);
+    }
+
     function getConversationQuery() {
         const params = new URLSearchParams({
             user_id: String(state.userId),
@@ -216,7 +282,9 @@
         const distance = elements.messages.scrollHeight - elements.messages.scrollTop - elements.messages.clientHeight;
 
         if (force || distance < 160) {
-            elements.messages.scrollTop = elements.messages.scrollHeight;
+            requestAnimationFrame(() => {
+                elements.messages.scrollTop = elements.messages.scrollHeight;
+            });
         }
     }
 
@@ -282,6 +350,7 @@
     function renderContacts() {
         const items = [];
         const activeKey = getConversationKey(state.activeConversation.type, state.activeConversation.recipientId);
+        const globalUnreadCount = getUnreadCountForConversation("global", 0);
 
         items.push(`
             <button type="button" class="mychat-room-item ${activeKey === "global" ? "is-active" : ""}" data-type="global" data-recipient-id="0">
@@ -290,12 +359,14 @@
                     <strong>اتاق همگانی</strong>
                     <small>چت عمومی بین همه کاربران</small>
                 </span>
+                ${globalUnreadCount > 0 ? `<span class="mychat-room-badge" aria-label="${formatUnreadCount(globalUnreadCount)} پیام نخوانده">${formatUnreadCount(globalUnreadCount)}</span>` : ""}
             </button>
         `);
 
         state.users.forEach((user) => {
             const roomKey = getConversationKey("direct", Number(user.id));
             const initial = String(user.username || "?").charAt(0).toUpperCase();
+            const unreadCount = Number(user.unread_count || 0);
             items.push(`
                 <button type="button" class="mychat-room-item ${activeKey === roomKey ? "is-active" : ""}" data-type="direct" data-recipient-id="${user.id}">
                     <span class="mychat-room-avatar">${escapeHtml(initial)}</span>
@@ -303,6 +374,7 @@
                         <strong>${escapeHtml(user.username)}</strong>
                         <small>گفتگوی خصوصی</small>
                     </span>
+                    ${unreadCount > 0 ? `<span class="mychat-room-badge" aria-label="${formatUnreadCount(unreadCount)} پیام نخوانده">${formatUnreadCount(unreadCount)}</span>` : ""}
                 </button>
             `);
         });
@@ -311,13 +383,52 @@
     }
 
     async function loadContacts() {
-        const data = await request(`contacts?user_id=${state.userId}`, {
-            method: "GET",
-            headers: getHeaders(),
+        if (state.isRefreshingContacts || !state.token) {
+            return;
+        }
+
+        state.isRefreshingContacts = true;
+
+        try {
+            const data = await request(`contacts?user_id=${state.userId}`, {
+                method: "GET",
+                headers: getHeaders(),
+            });
+
+            state.rooms = (data.rooms || []).map((room) => ({
+                ...room,
+                unread_count: Number(room.unread_count || 0),
+            }));
+            state.users = (data.users || []).map((user) => ({
+                ...user,
+                unread_count: Number(user.unread_count || 0),
+            }));
+            setUnreadCountForConversation(state.activeConversation.type, state.activeConversation.recipientId, 0);
+            renderContacts();
+        } finally {
+            state.isRefreshingContacts = false;
+        }
+    }
+
+    async function markConversationSeen() {
+        if (!state.token || state.lastId <= 0) {
+            setUnreadCountForConversation(state.activeConversation.type, state.activeConversation.recipientId, 0);
+            renderContacts();
+            return;
+        }
+
+        await request("seen", {
+            method: "POST",
+            headers: { ...getHeaders({ "Content-Type": "application/json" }) },
+            body: JSON.stringify({
+                user_id: state.userId,
+                room_type: state.activeConversation.type,
+                recipient_id: state.activeConversation.recipientId,
+                last_seen_id: state.lastId,
+            }),
         });
 
-        state.rooms = data.rooms || [];
-        state.users = data.users || [];
+        setUnreadCountForConversation(state.activeConversation.type, state.activeConversation.recipientId, 0);
         renderContacts();
     }
 
@@ -336,6 +447,7 @@
 
         state.lastId = 0;
         renderMessages(data.messages || [], true);
+        await markConversationSeen();
     }
 
     async function switchConversation(type, recipientId) {
@@ -391,6 +503,10 @@
             });
 
             renderMessages(data.messages || [], false);
+            if ((data.messages || []).length > 0) {
+                await markConversationSeen();
+            }
+            await loadContacts();
         } catch (error) {
             if (error.name !== "AbortError" && state.token) {
                 elements.headerSubtitle.textContent = error.message;
@@ -473,8 +589,10 @@
                 body: JSON.stringify(payload),
             });
 
+            syncRememberedCredentials();
             setSession({ token: data.token, userId: data.user_id, username: data.username });
             elements.loginForm.reset();
+            restoreRememberedCredentials();
             await bootstrapChat();
         } catch (error) {
             elements.loginStatus.textContent = error.message || settings.strings.loginError;
@@ -550,6 +668,8 @@
 
             resetComposer();
             await loadLatestMessages();
+            await markConversationSeen();
+            await loadContacts();
             updateConversationHeader();
             pollMessages();
         } catch (error) {
@@ -561,10 +681,20 @@
     });
 
     elements.messageInput.addEventListener("input", resizeComposer);
+    elements.messageInput.addEventListener("keydown", (event) => {
+        if (!isTouchDevice && event.key === "Enter" && !event.shiftKey) {
+            event.preventDefault();
+            elements.composer.requestSubmit();
+        }
+    });
+    if (elements.rememberCredentials) {
+        elements.rememberCredentials.addEventListener("change", syncRememberedCredentials);
+    }
     elements.attachmentInput.addEventListener("change", (event) => {
         renderAttachmentPreview(event.target.files[0] || null);
     });
 
+    restoreRememberedCredentials();
     resizeComposer();
     renderContacts();
 

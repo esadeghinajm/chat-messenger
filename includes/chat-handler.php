@@ -2,6 +2,94 @@
 
 if (!defined('ABSPATH')) exit;
 
+function mychat_get_room_recipient_id($room_type, $recipient_id = 0) {
+    return $room_type === 'direct' ? absint($recipient_id) : 0;
+}
+
+function mychat_get_unread_count($user_id, $room_type, $recipient_id, $last_seen_id) {
+    global $wpdb;
+
+    $messages_table = $wpdb->prefix . 'chat_messages';
+    $recipient_id = mychat_get_room_recipient_id($room_type, $recipient_id);
+    $last_seen_id = absint($last_seen_id);
+
+    if ($room_type === 'direct') {
+        return (int) $wpdb->get_var(
+            $wpdb->prepare(
+                "SELECT COUNT(*)
+                FROM {$messages_table}
+                WHERE room_type = %s
+                    AND user_id = %d
+                    AND recipient_id = %d
+                    AND id > %d",
+                'direct',
+                $recipient_id,
+                $user_id,
+                $last_seen_id
+            )
+        );
+    }
+
+    return (int) $wpdb->get_var(
+        $wpdb->prepare(
+            "SELECT COUNT(*)
+            FROM {$messages_table}
+            WHERE room_type = %s
+                AND user_id != %d
+                AND id > %d",
+            'global',
+            $user_id,
+            $last_seen_id
+        )
+    );
+}
+
+function mychat_get_last_seen_map($user_id) {
+    global $wpdb;
+
+    $reads_table = $wpdb->prefix . 'chat_reads';
+    $rows = $wpdb->get_results(
+        $wpdb->prepare(
+            "SELECT room_type, recipient_id, last_seen_id FROM {$reads_table} WHERE user_id = %d",
+            $user_id
+        )
+    );
+
+    $map = array();
+
+    foreach ($rows as $row) {
+        $recipient_id = mychat_get_room_recipient_id((string) $row->room_type, (int) $row->recipient_id);
+        $key = $row->room_type === 'direct' ? 'direct:' . $recipient_id : 'global';
+        $map[$key] = (int) $row->last_seen_id;
+    }
+
+    return $map;
+}
+
+function mychat_mark_room_seen($user_id, $room_type, $recipient_id, $last_seen_id) {
+    global $wpdb;
+
+    $reads_table = $wpdb->prefix . 'chat_reads';
+    $room_type = $room_type === 'direct' ? 'direct' : 'global';
+    $recipient_id = mychat_get_room_recipient_id($room_type, $recipient_id);
+    $last_seen_id = absint($last_seen_id);
+
+    $wpdb->query(
+        $wpdb->prepare(
+            "INSERT INTO {$reads_table} (user_id, room_type, recipient_id, last_seen_id, updated_at)
+            VALUES (%d, %s, %d, %d, %s)
+            ON DUPLICATE KEY UPDATE
+                last_seen_id = GREATEST(last_seen_id, VALUES(last_seen_id)),
+                updated_at = VALUES(updated_at)",
+            $user_id,
+            $room_type,
+            $recipient_id,
+            $last_seen_id,
+            current_time('mysql')
+        )
+    );
+}
+
 function mychat_get_room_context(WP_REST_Request $request, $user) {
     global $wpdb;
 
@@ -78,6 +166,19 @@ function mychat_api_get_contacts(WP_REST_Request $request) {
         )
     );
 
+    $last_seen_map = mychat_get_last_seen_map((int) $user->id);
+    $users_payload = array();
+
+    foreach ($users as $contact) {
+        $recipient_id = (int) $contact->id;
+        $room_key = 'direct:' . $recipient_id;
+        $users_payload[] = array(
+            'id' => $recipient_id,
+            'username' => $contact->username,
+            'unread_count' => mychat_get_unread_count((int) $user->id, 'direct', $recipient_id, $last_seen_map[$room_key] ?? 0),
+        );
+    }
+
     return new WP_REST_Response(array(
         'status' => 'success',
         'rooms' => array(
@@ -85,9 +186,69 @@ function mychat_api_get_contacts(WP_REST_Request $request) {
                 'id' => 'global',
                 'type' => 'global',
                 'title' => 'اتاق همگانی',
+                'unread_count' => mychat_get_unread_count((int) $user->id, 'global', 0, $last_seen_map['global'] ?? 0),
             ),
         ),
-        'users' => json_decode(wp_json_encode($users, JSON_UNESCAPED_UNICODE), true),
+        'users' => $users_payload,
+    ), 200);
+}
+
+function mychat_api_mark_seen(WP_REST_Request $request) {
+    global $wpdb;
+
+    $user = mychat_get_authenticated_user($request);
+
+    if (is_wp_error($user)) {
+        return $user;
+    }
+
+    $room_context = mychat_get_room_context($request, $user);
+
+    if (is_wp_error($room_context)) {
+        return $room_context;
+    }
+
+    $last_seen_id = absint($request->get_param('last_seen_id'));
+
+    if ($last_seen_id <= 0) {
+        return new WP_REST_Response(array(
+            'status' => 'success',
+            'last_seen_id' => 0,
+        ), 200);
+    }
+
+    $max_message_id = 0;
+    $messages_table = $wpdb->prefix . 'chat_messages';
+
+    if ($room_context['room_type'] === 'direct') {
+        $max_message_id = (int) $wpdb->get_var(
+            $wpdb->prepare(
+                "SELECT MAX(id)
+                FROM {$messages_table}
+                WHERE room_type = %s
+                    AND ((user_id = %d AND recipient_id = %d) OR (user_id = %d AND recipient_id = %d))",
+                'direct',
+                (int) $user->id,
+                (int) $room_context['recipient_id'],
+                (int) $room_context['recipient_id'],
+                (int) $user->id
+            )
+        );
+    } else {
+        $max_message_id = (int) $wpdb->get_var(
+            $wpdb->prepare(
+                "SELECT MAX(id) FROM {$messages_table} WHERE room_type = %s",
+                'global'
+            )
+        );
+    }
+
+    $last_seen_id = min($last_seen_id, $max_message_id);
+    mychat_mark_room_seen((int) $user->id, $room_context['room_type'], (int) $room_context['recipient_id'], $last_seen_id);
+
+    return new WP_REST_Response(array(
+        'status' => 'success',
+        'last_seen_id' => $last_seen_id,
     ), 200);
 }
 

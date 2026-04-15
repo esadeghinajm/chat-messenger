@@ -404,10 +404,12 @@ function mychat_api_get_messages(WP_REST_Request $request) {
     $messages_table = $wpdb->prefix . 'chat_messages';
     $users_table = $wpdb->prefix . 'chat_users';
     $last_id = absint($request->get_param('last_id'));
+    $before_id = absint($request->get_param('before_id'));
     $timeout = min(20, max(0, absint($request->get_param('timeout'))));
     $sql_parts = mychat_get_messages_sql_parts($room_context, (int) $user->id);
+    $limit = 50;
 
-    if ($last_id > 0 && $timeout > 0) {
+    if ($last_id > 0 && $before_id <= 0 && $timeout > 0) {
         $started = time();
 
         while ((time() - $started) < $timeout) {
@@ -427,7 +429,19 @@ function mychat_api_get_messages(WP_REST_Request $request) {
         }
     }
 
-    if ($last_id > 0) {
+    if ($before_id > 0) {
+        $query = "SELECT * FROM (
+            SELECT m.id, m.user_id, m.room_type, m.recipient_id, m.reply_to_id, u.username, m.message, m.file_url, m.file_type, m.created_at,
+                ru.username AS reply_username, rm.message AS reply_message, rm.file_url AS reply_file_url, rm.file_type AS reply_file_type
+            FROM {$messages_table} m
+            LEFT JOIN {$users_table} u ON u.id = m.user_id
+            LEFT JOIN {$messages_table} rm ON rm.id = m.reply_to_id
+            LEFT JOIN {$users_table} ru ON ru.id = rm.user_id
+            WHERE {$sql_parts['where']} AND m.id < {$before_id}
+            ORDER BY m.id DESC
+            LIMIT {$limit}
+        ) previous_messages ORDER BY id ASC";
+    } elseif ($last_id > 0) {
         $query = "SELECT m.id, m.user_id, m.room_type, m.recipient_id, m.reply_to_id, u.username, m.message, m.file_url, m.file_type, m.created_at,
             ru.username AS reply_username, rm.message AS reply_message, rm.file_url AS reply_file_url, rm.file_type AS reply_file_type
             FROM {$messages_table} m
@@ -436,7 +450,7 @@ function mychat_api_get_messages(WP_REST_Request $request) {
             LEFT JOIN {$users_table} ru ON ru.id = rm.user_id
             WHERE {$sql_parts['where']} AND m.id > {$last_id}
             ORDER BY m.id ASC
-            LIMIT 50";
+            LIMIT {$limit}";
     } else {
         $query = "SELECT * FROM (
             SELECT m.id, m.user_id, m.room_type, m.recipient_id, m.reply_to_id, u.username, m.message, m.file_url, m.file_type, m.created_at,
@@ -447,16 +461,38 @@ function mychat_api_get_messages(WP_REST_Request $request) {
             LEFT JOIN {$users_table} ru ON ru.id = rm.user_id
             WHERE {$sql_parts['where']}
             ORDER BY m.id DESC
-            LIMIT 50
+            LIMIT {$limit}
         ) recent_messages ORDER BY id ASC";
     }
 
     $rows = $wpdb->get_results($query);
+    $has_more = false;
+
+    if ($before_id > 0 && !empty($rows)) {
+        $oldest_loaded_id = (int) $rows[0]->id;
+        $has_more = (bool) $wpdb->get_var(
+            "SELECT m.id
+            FROM {$messages_table} m
+            WHERE {$sql_parts['where']} AND m.id < {$oldest_loaded_id}
+            ORDER BY m.id DESC
+            LIMIT 1"
+        );
+    } elseif ($before_id <= 0 && !empty($rows)) {
+        $oldest_loaded_id = (int) $rows[0]->id;
+        $has_more = (bool) $wpdb->get_var(
+            "SELECT m.id
+            FROM {$messages_table} m
+            WHERE {$sql_parts['where']} AND m.id < {$oldest_loaded_id}
+            ORDER BY m.id DESC
+            LIMIT 1"
+        );
+    }
 
     return new WP_REST_Response(array(
         'status' => 'success',
         'room_type' => $room_context['room_type'],
         'recipient_id' => $room_context['recipient_id'],
+        'has_more' => $has_more,
         'messages' => json_decode(wp_json_encode($rows, JSON_UNESCAPED_UNICODE), true),
     ), 200);
 }

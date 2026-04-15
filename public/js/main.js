@@ -62,6 +62,9 @@
         themePreference: localStorage.getItem(storageKeys.themePreference) || "light",
         replyTarget: null,
         lastId: 0,
+        oldestId: 0,
+        hasOlderMessages: false,
+        isLoadingOlderMessages: false,
         rooms: [],
         users: [],
         activeConversation: {
@@ -98,6 +101,7 @@
         attachmentInput: document.getElementById("mychat-attachment"),
         replyPreview: document.getElementById("mychat-reply-preview"),
         filePreview: document.getElementById("mychat-file-preview"),
+        historyLoader: document.getElementById("mychat-history-loader"),
         mediaViewer: document.getElementById("mychat-media-viewer"),
         mediaViewerBody: document.getElementById("mychat-media-viewer-body"),
         mediaViewerTitle: document.getElementById("mychat-media-viewer-title"),
@@ -668,7 +672,49 @@
     }
 
     function renderEmpty() {
-        elements.messages.innerHTML = '<div class="mychat-empty">برای این گفتگو هنوز پیامی ثبت نشده است.</div>';
+        const loaderMarkup = elements.historyLoader ? elements.historyLoader.outerHTML : '<div class="mychat-history-loader is-hidden" id="mychat-history-loader">در حال بارگذاری پیام‌های قبلی...</div>';
+        elements.messages.innerHTML = `${loaderMarkup}<div class="mychat-empty">برای این گفتگو هنوز پیامی ثبت نشده است.</div>`;
+        elements.historyLoader = document.getElementById("mychat-history-loader");
+    }
+
+    function setHistoryLoaderVisible(visible) {
+        if (!elements.historyLoader) {
+            return;
+        }
+
+        elements.historyLoader.classList.toggle("is-hidden", !visible);
+    }
+
+    function updateHistoryState(messages, replace, prepend, hasMore) {
+        if (!Array.isArray(messages) || messages.length === 0) {
+            if (replace) {
+                state.oldestId = 0;
+                state.lastId = 0;
+                state.hasOlderMessages = false;
+            } else if (typeof hasMore === "boolean") {
+                state.hasOlderMessages = hasMore;
+            }
+
+            return;
+        }
+
+        const firstId = Number(messages[0].id) || 0;
+        const lastId = Number(messages[messages.length - 1].id) || 0;
+
+        if (replace) {
+            state.oldestId = firstId;
+            state.lastId = lastId;
+        } else if (prepend) {
+            state.oldestId = state.oldestId ? Math.min(state.oldestId, firstId) : firstId;
+            state.lastId = Math.max(state.lastId, lastId);
+        } else {
+            state.oldestId = state.oldestId ? Math.min(state.oldestId, firstId) : firstId;
+            state.lastId = Math.max(state.lastId, lastId);
+        }
+
+        if (typeof hasMore === "boolean") {
+            state.hasOlderMessages = hasMore;
+        }
     }
 
     function scrollToBottom(force) {
@@ -681,18 +727,31 @@
         }
     }
 
-    function renderMessages(messages, replace) {
+    function renderMessages(messages, replace, prepend = false, hasMore = null) {
         if (!Array.isArray(messages)) {
             return;
         }
 
+        const previousScrollHeight = elements.messages.scrollHeight;
+        const previousScrollTop = elements.messages.scrollTop;
+        const loaderElement = elements.historyLoader;
+
         if (replace) {
             elements.messages.innerHTML = "";
+            if (loaderElement) {
+                elements.messages.appendChild(loaderElement);
+                elements.historyLoader = loaderElement;
+            }
         } else if (elements.messages.querySelector(".mychat-empty")) {
             elements.messages.innerHTML = "";
+            if (loaderElement) {
+                elements.messages.appendChild(loaderElement);
+                elements.historyLoader = loaderElement;
+            }
         }
 
         if (replace && messages.length === 0) {
+            updateHistoryState([], true, false, false);
             renderEmpty();
             return;
         }
@@ -726,11 +785,27 @@
             `;
 
             fragment.appendChild(item);
-            state.lastId = Math.max(state.lastId, Number(message.id) || 0);
         });
 
-        elements.messages.appendChild(fragment);
-        scrollToBottom(replace || messages.length > 0);
+        if (prepend) {
+            if (elements.historyLoader) {
+                elements.messages.insertBefore(fragment, elements.historyLoader.nextSibling);
+            } else {
+                elements.messages.prepend(fragment);
+            }
+            requestAnimationFrame(() => {
+                const nextScrollHeight = elements.messages.scrollHeight;
+                elements.messages.scrollTop = nextScrollHeight - previousScrollHeight + previousScrollTop;
+            });
+        } else {
+            elements.messages.appendChild(fragment);
+        }
+
+        updateHistoryState(messages, replace, prepend, hasMore);
+
+        if (!prepend) {
+            scrollToBottom(replace || messages.length > 0);
+        }
     }
 
     async function loadLatestMessages() {
@@ -743,7 +818,30 @@
             headers: getHeaders(),
         });
 
-        renderMessages(data.messages || [], false);
+        renderMessages(data.messages || [], false, false, data.has_more);
+    }
+
+    async function loadOlderMessages() {
+        if (!state.token || !state.oldestId || !state.hasOlderMessages || state.isLoadingOlderMessages) {
+            return;
+        }
+
+        state.isLoadingOlderMessages = true;
+        setHistoryLoaderVisible(true);
+
+        try {
+            const params = getConversationQuery();
+            params.set("before_id", String(state.oldestId));
+            const data = await request(`messages?${params.toString()}`, {
+                method: "GET",
+                headers: getHeaders(),
+            });
+
+            renderMessages(data.messages || [], false, true, data.has_more);
+        } finally {
+            state.isLoadingOlderMessages = false;
+            setHistoryLoaderVisible(false);
+        }
     }
 
     function renderContacts() {
@@ -845,7 +943,10 @@
         });
 
         state.lastId = 0;
-        renderMessages(data.messages || [], true);
+        state.oldestId = 0;
+        state.hasOlderMessages = false;
+        renderMessages(data.messages || [], true, false, data.has_more);
+        setHistoryLoaderVisible(false);
         await markConversationSeen();
     }
 
@@ -1034,6 +1135,14 @@
     elements.sidebarToggle.addEventListener("click", openSidebar);
     elements.sidebarClose.addEventListener("click", closeSidebar);
     elements.sidebarOverlay.addEventListener("click", closeSidebar);
+    elements.messages.addEventListener("scroll", () => {
+        if (elements.messages.scrollTop <= 120) {
+            loadOlderMessages().catch(() => {
+                state.isLoadingOlderMessages = false;
+                setHistoryLoaderVisible(false);
+            });
+        }
+    });
     elements.messages.addEventListener("click", (event) => {
         const mediaButton = event.target.closest("[data-media-open]");
 

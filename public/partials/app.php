@@ -106,7 +106,9 @@
                 </header>
 
                 <!-- Incrementally rendered messages are injected here by main.js. -->
-                <div class="mychat-messages" id="mychat-messages" aria-live="polite"></div>
+                <div class="mychat-messages" id="mychat-messages" aria-live="polite">
+                    <div class="mychat-history-loader is-hidden" id="mychat-history-loader">در حال بارگذاری پیام‌های قبلی...</div>
+                </div>
 
                 <!-- Composer supports replying, attachments, and plain text messages. -->
                 <form id="mychat-composer" class="mychat-composer" enctype="multipart/form-data">

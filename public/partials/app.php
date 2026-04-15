@@ -1,0 +1,76 @@
+<?php if (!defined('ABSPATH')) exit; ?>
+
+<div class="mychat-app" id="mychat-app" dir="rtl">
+    <section class="mychat-screen mychat-screen-login" data-screen="login">
+        <div class="mychat-auth-card">
+            <div class="mychat-brand">
+                <span class="mychat-brand-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M21 4L10 15"></path>
+                        <path d="M21 4L14 20L10 15L4 11L21 4Z"></path>
+                    </svg>
+                </span>
+                <div>
+                    <h2>چت‌مسنجر</h2>
+                    <p>ورود امن با نشست یکتا</p>
+                </div>
+            </div>
+
+            <form id="mychat-login-form" class="mychat-form" novalidate>
+                <label class="mychat-field">
+                    <span>نام کاربری</span>
+                    <input type="text" name="username" autocomplete="username" required>
+                </label>
+                <label class="mychat-field">
+                    <span>رمز عبور</span>
+                    <input type="password" name="password" autocomplete="current-password" required>
+                </label>
+                <button type="submit" class="mychat-primary-btn">ورود به گفتگو</button>
+                <p class="mychat-status" id="mychat-login-status" aria-live="polite"></p>
+            </form>
+        </div>
+    </section>
+
+    <section class="mychat-screen mychat-screen-chat is-hidden" data-screen="chat">
+        <div class="mychat-shell">
+            <header class="mychat-header">
+                <div class="mychat-header-meta">
+                    <div class="mychat-avatar" id="mychat-avatar-letter">M</div>
+                    <div>
+                        <strong id="mychat-header-title">چت‌مسنجر</strong>
+                        <span id="mychat-header-subtitle">اتصال برقرار است</span>
+                    </div>
+                </div>
+                <button type="button" class="mychat-icon-btn" id="mychat-logout-btn" aria-label="خروج">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M15 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h9"></path>
+                        <path d="M10 12h10"></path>
+                        <path d="M17 7l5 5-5 5"></path>
+                    </svg>
+                </button>
+            </header>
+
+            <div class="mychat-messages" id="mychat-messages" aria-live="polite"></div>
+
+            <form id="mychat-composer" class="mychat-composer" enctype="multipart/form-data">
+                <label class="mychat-icon-btn mychat-file-btn" for="mychat-attachment" aria-label="ضمیمه فایل">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M21.4 11.1l-8.49 8.49a5 5 0 0 1-7.07-7.07l9.19-9.2a3.5 3.5 0 0 1 4.95 4.95l-9.2 9.19a2 2 0 1 1-2.82-2.82l8.48-8.49"></path>
+                    </svg>
+                </label>
+                <input id="mychat-attachment" name="attachment" type="file" accept="image/*,video/*,audio/*">
+
+                <div class="mychat-input-wrap">
+                    <div id="mychat-file-preview" class="mychat-file-preview is-hidden"></div>
+                    <textarea id="mychat-message-input" name="message" rows="1" placeholder="پیام خود را بنویسید..."></textarea>
+                </div>
+
+                <button type="submit" class="mychat-send-btn" aria-label="ارسال">
+                    <svg viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M21.7 2.29a1 1 0 0 0-1.05-.16L2.65 9.13a1 1 0 0 0 .09 1.87l7.11 2.37 2.38 7.11a1 1 0 0 0 .93.68h.05a1 1 0 0 0 .91-.78l7.75-17.01a1 1 0 0 0-.17-1.08Z"></path>
+                    </svg>
+                </button>
+            </form>
+        </div>
+    </section>
+</div>

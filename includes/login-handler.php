@@ -1,53 +1,131 @@
 <?php
 
-// جلوگیری از دسترسی مستقیم
 if (!defined('ABSPATH')) exit;
+
+function mychat_get_request_data(WP_REST_Request $request) {
+    $params = $request->get_json_params();
+
+    if (!is_array($params) || $params === array()) {
+        $params = $request->get_params();
+    }
+
+    return is_array($params) ? $params : array();
+}
+
+function mychat_is_password_valid($raw_password, $stored_password) {
+    if ($raw_password === '' || $stored_password === '') {
+        return false;
+    }
+
+    if (wp_check_password($raw_password, $stored_password)) {
+        return true;
+    }
+
+    return hash_equals((string) $stored_password, (string) $raw_password);
+}
+
+function mychat_auth_error($message = 'نشست نامعتبر است.') {
+    return new WP_Error(
+        'mychat_invalid_session',
+        $message,
+        array('status' => 401)
+    );
+}
+
+function mychat_get_authenticated_user(WP_REST_Request $request) {
+    global $wpdb;
+
+    $table = $wpdb->prefix . 'chat_users';
+    $user_id = absint($request->get_param('user_id'));
+    $token = sanitize_text_field($request->get_header('X-Chat-Token'));
+
+    if (!$user_id || $token === '') {
+        return mychat_auth_error();
+    }
+
+    $user = $wpdb->get_row(
+        $wpdb->prepare("SELECT * FROM {$table} WHERE id = %d LIMIT 1", $user_id)
+    );
+
+    if (!$user || $user->last_token === '' || !hash_equals($user->last_token, $token)) {
+        return mychat_auth_error('نشست شما منقضی شده است.');
+    }
+
+    return $user;
+}
 
 function mychat_api_login(WP_REST_Request $request) {
     global $wpdb;
 
-    $params   = $request->get_json_params();
-    $username = isset($params['username']) ? sanitize_text_field($params['username']) : '';
-    $password = isset($params['password']) ? sanitize_text_field($params['password']) : '';
+    $params = mychat_get_request_data($request);
+    $username = sanitize_user($params['username'] ?? '', true);
+    $password = (string) ($params['password'] ?? '');
 
-    if (!$username || !$password) {
-        return new WP_REST_Response([
-            'status'  => 'error',
-            'message' => 'username or password missing'
-        ], 400);
+    if ($username === '' || $password === '') {
+        return new WP_REST_Response(array(
+            'status' => 'error',
+            'message' => 'username or password missing',
+        ), 400);
     }
 
-    // نام جدول
     $table = $wpdb->prefix . 'chat_users';
-
-    // گرفتن یوزر
     $user = $wpdb->get_row(
-        $wpdb->prepare("SELECT * FROM $table WHERE username = %s LIMIT 1", $username)
+        $wpdb->prepare("SELECT * FROM {$table} WHERE username = %s LIMIT 1", $username)
     );
 
-    // اگر یوزر پیدا نشود
-    if (!$user) {
-        return new WP_REST_Response([
-            'status'  => 'error',
-            'message' => 'user not found'
-        ], 403);
+    if (!$user || !mychat_is_password_valid($password, $user->password)) {
+        return new WP_REST_Response(array(
+            'status' => 'error',
+            'message' => 'invalid credentials',
+        ), 403);
     }
 
-    // مقایسه رمز ساده (مرحله ساده‌سازی)
-    if ($password !== $user->password) {
-        return new WP_REST_Response([
-            'status'  => 'error',
-            'message' => 'wrong password'
-        ], 403);
+    $token = wp_generate_password(64, false, false);
+
+    $update_data = array('last_token' => $token);
+    $update_format = array('%s');
+
+    if (!wp_check_password($password, $user->password)) {
+        $update_data['password'] = wp_hash_password($password);
+        $update_format[] = '%s';
     }
 
-    // تولید توکن
-    $token = bin2hex(random_bytes(16));
+    $wpdb->update(
+        $table,
+        $update_data,
+        array('id' => $user->id),
+        $update_format,
+        array('%d')
+    );
 
-    return new WP_REST_Response([
-        'status'  => 'success',
+    return new WP_REST_Response(array(
+        'status' => 'success',
         'message' => 'login ok',
-        'token'   => $token,
-        'user_id' => $user->id
-    ], 200);
+        'token' => $token,
+        'user_id' => (int) $user->id,
+        'username' => $user->username,
+    ), 200);
+}
+
+function mychat_api_logout(WP_REST_Request $request) {
+    global $wpdb;
+
+    $user = mychat_get_authenticated_user($request);
+
+    if (is_wp_error($user)) {
+        return $user;
+    }
+
+    $wpdb->update(
+        $wpdb->prefix . 'chat_users',
+        array('last_token' => ''),
+        array('id' => $user->id),
+        array('%s'),
+        array('%d')
+    );
+
+    return new WP_REST_Response(array(
+        'status' => 'success',
+        'message' => 'logout ok',
+    ), 200);
 }

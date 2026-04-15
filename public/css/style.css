@@ -1,0 +1,48 @@
+:root {
+    --tg-bg: #537ca1; /* رنگ پس‌زمینه چت تلگرام */
+    --tg-white: #ffffff;
+    --tg-sent: #effdde; /* رنگ پیام‌های ارسالی */
+    --tg-text: #222;
+}
+
+body, html { margin: 0; padding: 0; height: 100%; font-family: Tahoma, Arial, sans-serif; overflow: hidden; }
+
+/* صفحه لاگین */
+.login-container {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    height: 100vh; background: #fff;
+}
+.login-box { width: 80%; max-width: 350px; text-align: center; }
+.login-box input { width: 100%; padding: 15px; margin: 10px 0; border: 1px solid #ddd; border-radius: 8px; box-sizing: border-box; }
+.login-box button { width: 100%; padding: 15px; background: #3390ec; color: #fff; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; }
+
+/* صفحه اصلی چت */
+.chat-app { display: flex; flex-direction: column; height: 100vh; background: url('bg-pattern.png') var(--tg-bg); background-size: contain; }
+
+.chat-header {
+    background: #517da2; color: white; padding: 10px 15px;
+    display: flex; align-items: center; box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+}
+
+.messages-area {
+    flex: 1; overflow-y: auto; padding: 15px;
+    display: flex; flex-direction: column; gap: 8px;
+}
+
+/* حباب پیام‌ها */
+.msg {
+    max-width: 80%; padding: 8px 12px; border-radius: 12px;
+    position: relative; font-size: 14px; line-height: 1.5;
+    word-wrap: break-word;
+}
+.msg.received { align-self: flex-start; background: var(--tg-white); border-bottom-left-radius: 2px; }
+.msg.sent { align-self: flex-end; background: var(--tg-sent); border-bottom-right-radius: 2px; }
+
+.msg img, .msg video { max-width: 100%; border-radius: 8px; margin-top: 5px; }
+
+/* باکس تایپ پیام */
+.input-area {
+    background: white; padding: 10px; display: flex; align-items: center; gap: 10px;
+}
+.input-area input { flex: 1; border: none; outline: none; padding: 10px; font-size: 16px; }
+.btn-icon { cursor: pointer; background: none; border: none; color: #3390ec; }

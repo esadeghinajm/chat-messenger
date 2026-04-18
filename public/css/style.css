@@ -596,7 +596,7 @@ body {
     border-radius: 12px;
     background: var(--mychat-accent-faint);
     display: grid;
-    gap: 8px;
+    gap: 6px;
     padding: 8px;
 }
 
@@ -623,13 +623,6 @@ body {
     border-radius: 10px;
 }
 
-.mychat-media-actions {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex-wrap: wrap;
-}
-
 .mychat-media-action {
     display: inline-flex;
     align-items: center;
@@ -648,10 +641,18 @@ body {
 
 .mychat-file-card {
     display: grid;
-    gap: 10px;
+    gap: 8px;
     padding: 10px 12px;
     border-radius: 14px;
     background: var(--mychat-accent-faint);
+    border: 0;
+    width: 100%;
+    text-align: right;
+    color: inherit;
+}
+
+.mychat-file-card-download {
+    cursor: pointer;
 }
 
 .mychat-file-card-head {
@@ -661,7 +662,10 @@ body {
 
 .mychat-file-card-head strong {
     font-size: 13px;
-    word-break: break-word;
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .mychat-file-card-head span {
@@ -813,6 +817,35 @@ body {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+}
+
+.mychat-upload-progress {
+    --mychat-upload-progress: 0%;
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: conic-gradient(var(--mychat-accent) var(--mychat-upload-progress), rgba(255, 255, 255, 0.3) 0);
+    flex-shrink: 0;
+    position: relative;
+}
+
+.mychat-upload-progress::before {
+    content: "";
+    position: absolute;
+    inset: 4px;
+    border-radius: 50%;
+    background: var(--mychat-panel-opaque);
+}
+
+.mychat-upload-progress span {
+    position: relative;
+    z-index: 1;
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--mychat-text);
 }
 
 .mychat-file-remove {

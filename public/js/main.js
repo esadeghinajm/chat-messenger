@@ -77,6 +77,7 @@
         pollAbortController: null,
         isPolling: false,
         swipeGesture: null,
+        uploadProgress: 0,
     };
 
     const elements = {
@@ -357,6 +358,53 @@
         return "فایل";
     }
 
+    function guessMimeType(fileName, fileType) {
+        const extension = String(fileName || "").split(".").pop()?.toLowerCase() || "";
+        const mimeMap = {
+            jpg: "image/jpeg",
+            jpeg: "image/jpeg",
+            png: "image/png",
+            gif: "image/gif",
+            webp: "image/webp",
+            bmp: "image/bmp",
+            avif: "image/avif",
+            mp4: "video/mp4",
+            m4v: "video/mp4",
+            mov: "video/quicktime",
+            webm: "video/webm",
+            mkv: "video/x-matroska",
+            avi: "video/x-msvideo",
+            '3gp': "video/3gpp",
+            mp3: "audio/mpeg",
+            wav: "audio/wav",
+            ogg: "audio/ogg",
+            oga: "audio/ogg",
+            m4a: "audio/mp4",
+            aac: "audio/aac",
+            flac: "audio/flac",
+            opus: "audio/ogg",
+            pdf: "application/pdf",
+        };
+
+        if (mimeMap[extension]) {
+            return mimeMap[extension];
+        }
+
+        if (fileType === "image") {
+            return "image/*";
+        }
+
+        if (fileType === "video") {
+            return "video/*";
+        }
+
+        if (fileType === "audio") {
+            return "audio/*";
+        }
+
+        return "application/octet-stream";
+    }
+
     function encodeDataValue(value) {
         return encodeURIComponent(String(value || ""));
     }
@@ -369,13 +417,33 @@
         }
     }
 
-    function createMediaActions(fileUrl, fileName, label) {
-        return `
-            <div class="mychat-media-actions">
-                <button type="button" class="mychat-media-action" data-media-open="${label}" data-media-url="${fileUrl}" data-media-name="${encodeDataValue(fileName)}">نمایش</button>
-                <a class="mychat-media-action" href="${fileUrl}" download="${escapeHtml(fileName)}" target="_blank" rel="noopener noreferrer">ذخیره</a>
-            </div>
-        `;
+    async function downloadMedia(fileUrl, fileName) {
+        try {
+            const response = await fetch(fileUrl, { credentials: "same-origin" });
+
+            if (!response.ok) {
+                throw new Error("download_failed");
+            }
+
+            const blob = await response.blob();
+            const objectUrl = URL.createObjectURL(blob);
+            const link = document.createElement("a");
+            link.href = objectUrl;
+            link.download = fileName || "file";
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            window.setTimeout(() => URL.revokeObjectURL(objectUrl), 2000);
+        } catch (error) {
+            const link = document.createElement("a");
+            link.href = fileUrl;
+            link.download = fileName || "file";
+            link.rel = "noopener noreferrer";
+            link.target = "_blank";
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+        }
     }
 
     function createMediaMarkup(message) {
@@ -385,55 +453,62 @@
 
         const fileName = getFileNameFromUrl(message.file_url);
         const mediaLabel = getMediaLabel(message.file_type);
+        const mimeType = guessMimeType(fileName, message.file_type);
 
         if (message.file_type === "image") {
             return `
-                <div class="mychat-media mychat-media-image">
+                <div class="mychat-media mychat-media-image" data-file-url="${message.file_url}" data-file-name="${encodeDataValue(fileName)}" data-file-type="image">
                     <button type="button" class="mychat-media-surface" data-media-open="image" data-media-url="${message.file_url}" data-media-name="${encodeDataValue(fileName)}" aria-label="نمایش تصویر">
-                        <img src="${message.file_url}" alt="${escapeHtml(fileName)}" loading="lazy">
+                        <img src="${message.file_url}" alt="${escapeHtml(fileName)}" decoding="async">
                     </button>
-                    ${createMediaActions(message.file_url, fileName, "image")}
                 </div>
             `;
         }
 
         if (message.file_type === "video") {
             return `
-                <div class="mychat-media mychat-media-video">
+                <div class="mychat-media mychat-media-video" data-file-url="${message.file_url}" data-file-name="${encodeDataValue(fileName)}" data-file-type="video">
                     <video controls preload="metadata" playsinline>
-                        <source src="${message.file_url}">
+                        <source src="${message.file_url}" type="${mimeType}">
+                        <a href="${message.file_url}" target="_blank" rel="noopener noreferrer">باز کردن ویدیو</a>
                     </video>
-                    ${createMediaActions(message.file_url, fileName, "video")}
                 </div>
             `;
         }
 
         if (message.file_type === "audio") {
             return `
-                <div class="mychat-media mychat-media-audio">
+                <div class="mychat-media mychat-media-audio" data-file-url="${message.file_url}" data-file-name="${encodeDataValue(fileName)}" data-file-type="audio">
                     <div class="mychat-file-card-head">
                         <strong>${escapeHtml(fileName)}</strong>
                         <span>${mediaLabel}</span>
                     </div>
                     <audio controls preload="metadata">
-                        <source src="${message.file_url}">
+                        <source src="${message.file_url}" type="${mimeType}">
+                        <a href="${message.file_url}" target="_blank" rel="noopener noreferrer">باز کردن فایل صوتی</a>
                     </audio>
-                    ${createMediaActions(message.file_url, fileName, "audio")}
                 </div>
             `;
         }
 
         return `
-            <div class="mychat-file-card">
+            <button type="button" class="mychat-file-card mychat-file-card-download" data-direct-download="true" data-file-url="${message.file_url}" data-file-name="${encodeDataValue(fileName)}">
                 <div class="mychat-file-card-head">
                     <strong>${escapeHtml(fileName)}</strong>
                     <span>${mediaLabel}</span>
                 </div>
-                <div class="mychat-media-actions">
-                    <a class="mychat-media-action" href="${message.file_url}" target="_blank" rel="noopener noreferrer">باز کردن</a>
-                    <a class="mychat-media-action" href="${message.file_url}" download="${escapeHtml(fileName)}" target="_blank" rel="noopener noreferrer">ذخیره</a>
+            </button>
+        `;
+    }
+
+    function createFallbackFileCard(fileUrl, fileName, fileType) {
+        return `
+            <button type="button" class="mychat-file-card mychat-file-card-download" data-direct-download="true" data-file-url="${fileUrl}" data-file-name="${encodeDataValue(fileName)}">
+                <div class="mychat-file-card-head">
+                    <strong>${escapeHtml(fileName)}</strong>
+                    <span>${escapeHtml(getMediaLabel(fileType))}</span>
                 </div>
-            </div>
+            </button>
         `;
     }
 
@@ -456,19 +531,22 @@
         }
 
         let content = `<iframe src="${fileUrl}" title="${escapeHtml(fileName)}" loading="lazy"></iframe>`;
+        const mimeType = guessMimeType(fileName, type);
 
         if (type === "image") {
             content = `<img src="${fileUrl}" alt="${escapeHtml(fileName)}">`;
         } else if (type === "video") {
-            content = `<video controls autoplay playsinline><source src="${fileUrl}"></video>`;
+            content = `<video controls autoplay playsinline><source src="${fileUrl}" type="${mimeType}"><a href="${fileUrl}" target="_blank" rel="noopener noreferrer">باز کردن ویدیو</a></video>`;
         } else if (type === "audio") {
-            content = `<div class="mychat-media-viewer-audio"><strong>${escapeHtml(fileName)}</strong><audio controls autoplay preload="metadata"><source src="${fileUrl}"></audio></div>`;
+            content = `<div class="mychat-media-viewer-audio"><strong>${escapeHtml(fileName)}</strong><audio controls autoplay preload="metadata"><source src="${fileUrl}" type="${mimeType}"><a href="${fileUrl}" target="_blank" rel="noopener noreferrer">باز کردن فایل صوتی</a></audio></div>`;
         }
 
         elements.mediaViewerBody.innerHTML = content;
         elements.mediaViewerTitle.textContent = fileName || "رسانه";
         elements.mediaDownload.setAttribute("href", fileUrl);
         elements.mediaDownload.setAttribute("download", fileName || "file");
+        elements.mediaDownload.dataset.fileUrl = fileUrl;
+        elements.mediaDownload.dataset.fileName = fileName || "file";
         elements.mediaViewer.classList.remove("is-hidden");
         elements.mediaViewer.setAttribute("aria-hidden", "false");
     }
@@ -1035,9 +1113,23 @@
     function resetComposer() {
         elements.composer.reset();
         clearReplyTarget();
+        state.uploadProgress = 0;
         elements.filePreview.classList.add("is-hidden");
         elements.filePreview.innerHTML = "";
         elements.messageInput.style.height = "46px";
+    }
+
+    function setUploadProgress(progress) {
+        state.uploadProgress = Math.max(0, Math.min(100, Math.round(progress || 0)));
+
+        const progressNode = elements.filePreview.querySelector("[data-upload-progress]");
+
+        if (!progressNode) {
+            return;
+        }
+
+        progressNode.style.setProperty("--mychat-upload-progress", `${state.uploadProgress}%`);
+        progressNode.querySelector("span").textContent = `${state.uploadProgress}%`;
     }
 
     function renderAttachmentPreview(file) {
@@ -1060,6 +1152,7 @@
                 <strong class="mychat-file-name">${escapeHtml(file.name)}</strong>
                 <span>${escapeHtml(file.type || "file")}</span>
             </div>
+            <div class="mychat-upload-progress" data-upload-progress style="--mychat-upload-progress: 0%;"><span>0%</span></div>
             <button type="button" class="mychat-icon-btn mychat-file-remove" aria-label="حذف فایل">×</button>
         `;
         elements.filePreview.classList.remove("is-hidden");
@@ -1067,6 +1160,48 @@
             elements.attachmentInput.value = "";
             renderAttachmentPreview(null);
         }, { once: true });
+    }
+
+    function sendMessageWithProgress(payload) {
+        return new Promise((resolve, reject) => {
+            const xhr = new XMLHttpRequest();
+            xhr.open("POST", `${settings.apiBase}send`, true);
+
+            const headers = getHeaders();
+            Object.entries(headers).forEach(([key, value]) => {
+                xhr.setRequestHeader(key, value);
+            });
+
+            xhr.upload.addEventListener("progress", (event) => {
+                if (!event.lengthComputable) {
+                    return;
+                }
+
+                const progress = (event.loaded / event.total) * 100;
+                setUploadProgress(progress);
+                elements.headerSubtitle.textContent = `در حال ارسال... ${Math.round(progress)}%`;
+            });
+
+            xhr.addEventListener("load", () => {
+                const data = JSON.parse(xhr.responseText || "{}");
+
+                if (xhr.status === 401) {
+                    clearSession();
+                    reject(new Error(settings.strings.sessionExpired));
+                    return;
+                }
+
+                if (xhr.status < 200 || xhr.status >= 300 || data.status === "error") {
+                    reject(new Error(data.message || settings.strings.networkError));
+                    return;
+                }
+
+                resolve(data);
+            });
+
+            xhr.addEventListener("error", () => reject(new Error(settings.strings.networkError)));
+            xhr.send(payload);
+        });
     }
 
     async function bootstrapChat() {
@@ -1144,6 +1279,16 @@
         }
     });
     elements.messages.addEventListener("click", (event) => {
+        const downloadTarget = event.target.closest("[data-direct-download]");
+
+        if (downloadTarget) {
+            downloadMedia(
+                downloadTarget.dataset.fileUrl,
+                decodeDataValue(downloadTarget.dataset.fileName)
+            );
+            return;
+        }
+
         const mediaButton = event.target.closest("[data-media-open]");
 
         if (!mediaButton) {
@@ -1163,6 +1308,14 @@
 
     if (elements.mediaViewer) {
         elements.mediaViewer.addEventListener("click", (event) => {
+            const downloadLink = event.target.closest("#mychat-media-download");
+
+            if (downloadLink) {
+                event.preventDefault();
+                downloadMedia(downloadLink.dataset.fileUrl, downloadLink.dataset.fileName);
+                return;
+            }
+
             if (event.target.closest("[data-media-close]")) {
                 closeMediaViewer();
             }
@@ -1219,16 +1372,13 @@
         }
 
         submitButton.disabled = true;
+        setUploadProgress(0);
         elements.headerSubtitle.textContent = settings.strings.sending;
 
         try {
             stopPolling();
 
-            await request("send", {
-                method: "POST",
-                headers: getHeaders(),
-                body: payload,
-            });
+            await sendMessageWithProgress(payload);
 
             resetComposer();
             await loadLatestMessages();
@@ -1243,6 +1393,20 @@
             submitButton.disabled = false;
         }
     });
+
+    elements.messages.addEventListener("error", (event) => {
+        const mediaNode = event.target.closest(".mychat-media");
+
+        if (!mediaNode || !mediaNode.dataset.fileUrl) {
+            return;
+        }
+
+        mediaNode.outerHTML = createFallbackFileCard(
+            mediaNode.dataset.fileUrl,
+            decodeDataValue(mediaNode.dataset.fileName),
+            mediaNode.dataset.fileType || "file"
+        );
+    }, true);
 
     elements.messageInput.addEventListener("input", resizeComposer);
     elements.messageInput.addEventListener("keydown", (event) => {

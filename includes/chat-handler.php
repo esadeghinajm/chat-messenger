@@ -255,7 +255,7 @@ function mychat_get_room_context(WP_REST_Request $request, $user) {
     $recipient_id = absint($request->get_param('recipient_id'));
 
     if ($room_type === 'direct') {
-        if (!$recipient_id || $recipient_id === (int) $user->id) {
+        if (!$recipient_id) {
             return new WP_Error(
                 'mychat_invalid_recipient',
                 'کاربر مقصد نامعتبر است.',
@@ -317,10 +317,7 @@ function mychat_api_get_contacts(WP_REST_Request $request) {
     }
 
     $users = $wpdb->get_results(
-        $wpdb->prepare(
-            "SELECT id, username FROM {$wpdb->prefix}chat_users WHERE id != %d ORDER BY username ASC",
-            $user->id
-        )
+        "SELECT id, username FROM {$wpdb->prefix}chat_users ORDER BY CASE WHEN id = " . (int) $user->id . " THEN 0 ELSE 1 END, username ASC"
     );
 
     $last_seen_map = mychat_get_last_seen_map((int) $user->id);
@@ -332,6 +329,7 @@ function mychat_api_get_contacts(WP_REST_Request $request) {
         $users_payload[] = array(
             'id' => $recipient_id,
             'username' => $contact->username,
+            'is_self' => $recipient_id === (int) $user->id,
             'unread_count' => mychat_get_unread_count((int) $user->id, 'direct', $recipient_id, $last_seen_map[$room_key] ?? 0),
         );
     }

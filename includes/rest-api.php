@@ -50,4 +50,40 @@ add_action('rest_api_init', function () {
         'permission_callback' => '__return_true'
     ]);
 
+    register_rest_route('chat/v1', '/admin/users', [
+        'methods'  => 'GET',
+        'callback' => 'mychat_api_admin_get_users',
+        'permission_callback' => '__return_true'
+    ]);
+
+    register_rest_route('chat/v1', '/admin/users', [
+        'methods'  => 'POST',
+        'callback' => 'mychat_api_admin_create_user',
+        'permission_callback' => '__return_true'
+    ]);
+
+    register_rest_route('chat/v1', '/admin/users/update', [
+        'methods'  => 'POST',
+        'callback' => 'mychat_api_admin_update_username',
+        'permission_callback' => '__return_true'
+    ]);
+
+    register_rest_route('chat/v1', '/admin/users/reset-password', [
+        'methods'  => 'POST',
+        'callback' => 'mychat_api_admin_reset_password',
+        'permission_callback' => '__return_true'
+    ]);
+
+    register_rest_route('chat/v1', '/admin/users/delete', [
+        'methods'  => 'POST',
+        'callback' => 'mychat_api_admin_delete_user',
+        'permission_callback' => '__return_true'
+    ]);
+
+    register_rest_route('chat/v1', '/admin/logs', [
+        'methods'  => 'GET',
+        'callback' => 'mychat_api_admin_get_logs',
+        'permission_callback' => '__return_true'
+    ]);
+
 });

@@ -49,6 +49,22 @@
         "#ef6c00",
     ];
 
+    const chatAdminUsernames = ["ebrahim", "nazanin"];
+
+    function createAdminState() {
+        return {
+            users: [],
+            userPage: 1,
+            userTotalPages: 1,
+            userTotal: 0,
+            search: "",
+            logs: [],
+            logPage: 1,
+            logTotalPages: 1,
+            logTotal: 0,
+        };
+    }
+
     function canUseEnterToSend() {
         const userAgent = navigator.userAgent || "";
         const hasMobileUserAgent = /Android|iPhone|iPad|iPod|Mobile|Windows Phone/i.test(userAgent);
@@ -58,6 +74,10 @@
         const touchPoints = navigator.maxTouchPoints || 0;
 
         return !hasMobileUserAgent && hasFinePointer && canHover && !hasCoarsePointer && touchPoints === 0 && window.matchMedia("(min-width: 1024px)").matches;
+    }
+
+    function isTouchLikeInterface() {
+        return window.matchMedia("(hover: none), (pointer: coarse)").matches;
     }
 
     const state = {
@@ -85,6 +105,7 @@
         uploadProgress: 0,
         seenMarker: "",
         messageReceipts: {},
+        admin: createAdminState(),
     };
 
     const elements = {
@@ -123,6 +144,22 @@
         passwordForm: document.getElementById("mychat-password-form"),
         passwordStatus: document.getElementById("mychat-password-status"),
         passwordToggles: Array.from(document.querySelectorAll("[data-password-toggle]")),
+        adminPanel: document.getElementById("mychat-admin-panel"),
+        adminCreateForm: document.getElementById("mychat-admin-create-form"),
+        adminCreateStatus: document.getElementById("mychat-admin-create-status"),
+        adminCreatePasswordOutput: document.getElementById("mychat-admin-create-password-output"),
+        adminCreatePasswordValue: document.getElementById("mychat-admin-create-password-value"),
+        adminGenerateCreatePassword: document.getElementById("mychat-admin-generate-create-password"),
+        adminCopyCreatePassword: document.getElementById("mychat-admin-copy-create-password"),
+        adminSearchForm: document.getElementById("mychat-admin-search-form"),
+        adminSearchInput: document.getElementById("mychat-admin-search-input"),
+        adminClearSearch: document.getElementById("mychat-admin-clear-search"),
+        adminUsersStatus: document.getElementById("mychat-admin-users-status"),
+        adminUserList: document.getElementById("mychat-admin-user-list"),
+        adminUsersPagination: document.getElementById("mychat-admin-users-pagination"),
+        adminLogsStatus: document.getElementById("mychat-admin-logs-status"),
+        adminLogList: document.getElementById("mychat-admin-log-list"),
+        adminLogsPagination: document.getElementById("mychat-admin-logs-pagination"),
     };
 
     function setScreen(screen) {
@@ -135,6 +172,7 @@
         state.userId = Number(session.userId);
         state.username = session.username;
         state.themePreference = session.themePreference || state.themePreference || "light";
+        state.admin = createAdminState();
 
         localStorage.setItem(storageKeys.token, state.token);
         localStorage.setItem(storageKeys.userId, String(state.userId));
@@ -224,6 +262,9 @@
         elements.accountViewer.classList.add("is-hidden");
         elements.accountViewer.setAttribute("aria-hidden", "true");
         resetPasswordForm();
+        setStatusMessage(elements.adminCreateStatus, "");
+        setStatusMessage(elements.adminUsersStatus, "");
+        setStatusMessage(elements.adminLogsStatus, "");
         elements.passwordToggles.forEach((button) => {
             const input = button.parentElement?.querySelector("input");
 
@@ -245,8 +286,15 @@
         }
 
         resetPasswordForm();
+        renderAdminPanelVisibility();
         elements.accountViewer.classList.remove("is-hidden");
         elements.accountViewer.setAttribute("aria-hidden", "false");
+
+        if (isCurrentUserChatAdmin()) {
+            refreshAdminData(1, 1).catch((error) => {
+                setStatusMessage(elements.adminUsersStatus, error.message || settings.strings.networkError);
+            });
+        }
 
         const firstInput = elements.passwordForm?.querySelector('input[name="current_password"]');
         if (firstInput) {
@@ -297,6 +345,7 @@
         state.username = "";
         state.seenMarker = "";
         state.messageReceipts = {};
+        state.admin = createAdminState();
         state.lastId = 0;
         state.rooms = [];
         state.users = [];
@@ -314,6 +363,7 @@
         renderContacts();
         renderEmpty();
         resetComposer();
+        resetAdminPanelState();
         closeAccountViewer();
         closeSidebar();
         elements.loginStatus.textContent = "";
@@ -345,6 +395,351 @@
         }
 
         return data;
+    }
+
+    function isCurrentUserChatAdmin() {
+        return chatAdminUsernames.includes(String(state.username || "").trim().toLowerCase());
+    }
+
+    function setStatusMessage(node, message, tone) {
+        if (!node) {
+            return;
+        }
+
+        node.textContent = message || "";
+        if (tone) {
+            node.dataset.tone = tone;
+        } else {
+            delete node.dataset.tone;
+        }
+    }
+
+    function setCreatePasswordOutput(password) {
+        if (!elements.adminCreatePasswordOutput || !elements.adminCreatePasswordValue) {
+            return;
+        }
+
+        elements.adminCreatePasswordValue.textContent = password || "";
+        elements.adminCreatePasswordOutput.classList.toggle("is-hidden", !password);
+    }
+
+    function resetAdminPanelState() {
+        state.admin = createAdminState();
+        setCreatePasswordOutput("");
+        setStatusMessage(elements.adminCreateStatus, "");
+        setStatusMessage(elements.adminUsersStatus, "");
+        setStatusMessage(elements.adminLogsStatus, "");
+
+        if (elements.adminSearchInput) {
+            elements.adminSearchInput.value = "";
+        }
+
+        if (elements.adminUserList) {
+            elements.adminUserList.innerHTML = "";
+        }
+
+        if (elements.adminUsersPagination) {
+            elements.adminUsersPagination.innerHTML = "";
+        }
+
+        if (elements.adminLogList) {
+            elements.adminLogList.innerHTML = "";
+        }
+
+        if (elements.adminLogsPagination) {
+            elements.adminLogsPagination.innerHTML = "";
+        }
+    }
+
+    function generateSecurePassword(length = 12) {
+        const characters = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%";
+        const buffer = new Uint32Array(length);
+        const cryptoObject = window.crypto || window.msCrypto;
+        let password = "";
+
+        if (cryptoObject?.getRandomValues) {
+            cryptoObject.getRandomValues(buffer);
+            for (let index = 0; index < buffer.length; index += 1) {
+                password += characters[buffer[index] % characters.length];
+            }
+            return password;
+        }
+
+        for (let index = 0; index < length; index += 1) {
+            password += characters[Math.floor(Math.random() * characters.length)];
+        }
+
+        return password;
+    }
+
+    async function copyTextToClipboard(text) {
+        if (!text) {
+            return false;
+        }
+
+        if (navigator.clipboard?.writeText) {
+            await navigator.clipboard.writeText(text);
+            return true;
+        }
+
+        const input = document.createElement("textarea");
+        input.value = text;
+        input.setAttribute("readonly", "readonly");
+        input.style.position = "absolute";
+        input.style.left = "-9999px";
+        document.body.appendChild(input);
+        input.select();
+        const copied = document.execCommand("copy");
+        input.remove();
+        return copied;
+    }
+
+    function renderAdminPagination(container, page, totalPages, totalCount, pageAttribute) {
+        if (!container) {
+            return;
+        }
+
+        if (!totalCount) {
+            container.innerHTML = "";
+            return;
+        }
+
+        container.innerHTML = `
+            <button type="button" class="mychat-secondary-btn" ${page <= 1 ? "disabled" : ""} ${page > 1 ? `${pageAttribute}="${page - 1}"` : ""}>قبلی</button>
+            <span class="mychat-admin-pagination-copy">صفحه ${page} از ${Math.max(totalPages, 1)}<small>${totalCount} کاربر/رکورد</small></span>
+            <button type="button" class="mychat-secondary-btn" ${page >= totalPages ? "disabled" : ""} ${page < totalPages ? `${pageAttribute}="${page + 1}"` : ""}>بعدی</button>
+        `;
+    }
+
+    function getAdminActionLabel(action) {
+        const labels = {
+            create_user: "ساخت کاربر",
+            update_username: "ویرایش نام کاربری",
+            reset_password: "ریست رمز عبور",
+            delete_user: "حذف کاربر",
+        };
+
+        return labels[action] || action;
+    }
+
+    function getAdminLogSummary(log) {
+        const target = log.target_username || "-";
+        const details = log.details || {};
+
+        if (log.action === "create_user") {
+            return `کاربر ${target} ساخته شد.`;
+        }
+
+        if (log.action === "update_username") {
+            return `نام کاربری ${details.old_username || target} به ${details.new_username || target} تغییر کرد.`;
+        }
+
+        if (log.action === "reset_password") {
+            return `رمز عبور ${target} ریست شد.`;
+        }
+
+        if (log.action === "delete_user") {
+            return `کاربر ${target} حذف شد.`;
+        }
+
+        return `اقدام ${getAdminActionLabel(log.action)} روی ${target} ثبت شد.`;
+    }
+
+    function renderAdminUsers() {
+        if (!elements.adminUserList || !elements.adminUsersPagination) {
+            return;
+        }
+
+        if (!isCurrentUserChatAdmin()) {
+            elements.adminUserList.innerHTML = "";
+            elements.adminUsersPagination.innerHTML = "";
+            return;
+        }
+
+        if (!state.admin.users.length) {
+            elements.adminUserList.innerHTML = '<div class="mychat-admin-empty">کاربری برای نمایش پیدا نشد.</div>';
+            renderAdminPagination(elements.adminUsersPagination, 1, 1, 0, "data-admin-users-page");
+            return;
+        }
+
+        elements.adminUserList.innerHTML = state.admin.users.map((user) => `
+            <article class="mychat-admin-user-card">
+                <div class="mychat-admin-user-head">
+                    <div class="mychat-admin-user-copy">
+                        <strong>${escapeHtml(user.username)}</strong>
+                        <span>ساخته‌شده در ${formatExactTime(user.created_at)}</span>
+                    </div>
+                    ${user.is_protected_admin ? '<span class="mychat-admin-chip">کاربر محافظت‌شده</span>' : ''}
+                </div>
+
+                <form class="mychat-form mychat-admin-inline-form" data-admin-update-form data-user-id="${user.id}">
+                    <label class="mychat-field">
+                        <span>ویرایش نام کاربری</span>
+                        <input type="text" name="username" value="${escapeHtml(user.username)}" ${user.is_protected_admin ? "disabled" : ""}>
+                    </label>
+                    <div class="mychat-admin-inline-actions">
+                        <button type="submit" class="mychat-secondary-btn" ${user.is_protected_admin ? "disabled" : ""}>ذخیره نام</button>
+                    </div>
+                </form>
+
+                <form class="mychat-form mychat-admin-inline-form" data-admin-reset-form data-user-id="${user.id}" data-username="${escapeHtml(user.username)}">
+                    <label class="mychat-field">
+                        <span>رمز جدید</span>
+                        <input type="text" name="password" autocomplete="off" placeholder="اگر خالی بماند خودکار ساخته می‌شود">
+                    </label>
+                    <div class="mychat-admin-inline-actions">
+                        <button type="button" class="mychat-secondary-btn" data-admin-generate-password>تولید رمز</button>
+                        <button type="button" class="mychat-secondary-btn" data-admin-copy-password>کپی رمز</button>
+                        <button type="submit" class="mychat-primary-btn mychat-admin-submit-btn">ریست رمز</button>
+                    </div>
+                </form>
+
+                <div class="mychat-admin-inline-actions mychat-admin-danger-row">
+                    <button type="button" class="mychat-secondary-btn mychat-admin-danger-btn" data-admin-delete-user="${user.id}" data-admin-delete-username="${escapeHtml(user.username)}" ${user.is_protected_admin ? "disabled" : ""}>حذف کاربر</button>
+                </div>
+            </article>
+        `).join("");
+
+        renderAdminPagination(
+            elements.adminUsersPagination,
+            state.admin.userPage,
+            state.admin.userTotalPages,
+            state.admin.userTotal,
+            "data-admin-users-page"
+        );
+    }
+
+    function renderAdminLogs() {
+        if (!elements.adminLogList || !elements.adminLogsPagination) {
+            return;
+        }
+
+        if (!isCurrentUserChatAdmin()) {
+            elements.adminLogList.innerHTML = "";
+            elements.adminLogsPagination.innerHTML = "";
+            return;
+        }
+
+        if (!state.admin.logs.length) {
+            elements.adminLogList.innerHTML = '<div class="mychat-admin-empty">هنوز گزارشی ثبت نشده است.</div>';
+            renderAdminPagination(elements.adminLogsPagination, 1, 1, 0, "data-admin-logs-page");
+            return;
+        }
+
+        elements.adminLogList.innerHTML = state.admin.logs.map((log) => `
+            <article class="mychat-admin-log-item">
+                <div class="mychat-admin-log-head">
+                    <strong>${getAdminActionLabel(log.action)}</strong>
+                    <span>${formatExactTime(log.created_at)}</span>
+                </div>
+                <p>${escapeHtml(getAdminLogSummary(log))}</p>
+                <small>انجام‌دهنده: ${escapeHtml(log.admin_username || "-")}</small>
+            </article>
+        `).join("");
+
+        renderAdminPagination(
+            elements.adminLogsPagination,
+            state.admin.logPage,
+            state.admin.logTotalPages,
+            state.admin.logTotal,
+            "data-admin-logs-page"
+        );
+    }
+
+    function renderAdminPanelVisibility() {
+        if (!elements.adminPanel) {
+            return;
+        }
+
+        const isAdmin = isCurrentUserChatAdmin();
+        elements.adminPanel.classList.toggle("is-hidden", !isAdmin);
+
+        if (!isAdmin) {
+            resetAdminPanelState();
+            return;
+        }
+
+        if (elements.adminSearchInput) {
+            elements.adminSearchInput.value = state.admin.search;
+        }
+
+        renderAdminUsers();
+        renderAdminLogs();
+    }
+
+    async function loadAdminUsers(page = state.admin.userPage || 1) {
+        if (!isCurrentUserChatAdmin()) {
+            return;
+        }
+
+        setStatusMessage(elements.adminUsersStatus, "در حال بارگذاری کاربران...");
+
+        try {
+            const params = new URLSearchParams({
+                user_id: String(state.userId),
+                page: String(page),
+                per_page: "8",
+            });
+
+            if (state.admin.search) {
+                params.set("search", state.admin.search);
+            }
+
+            const data = await request(`admin/users?${params.toString()}`, {
+                method: "GET",
+                headers: getHeaders(),
+            });
+
+            state.admin.users = data.users || [];
+            state.admin.userPage = Number(data.pagination?.page || 1);
+            state.admin.userTotalPages = Number(data.pagination?.total_pages || 1);
+            state.admin.userTotal = Number(data.pagination?.total || 0);
+            renderAdminUsers();
+            setStatusMessage(elements.adminUsersStatus, state.admin.userTotal ? `جمعا ${state.admin.userTotal} کاربر پیدا شد.` : "", "success");
+        } catch (error) {
+            setStatusMessage(elements.adminUsersStatus, error.message || settings.strings.networkError);
+        }
+    }
+
+    async function loadAdminLogs(page = state.admin.logPage || 1) {
+        if (!isCurrentUserChatAdmin()) {
+            return;
+        }
+
+        setStatusMessage(elements.adminLogsStatus, "در حال بارگذاری گزارش‌ها...");
+
+        try {
+            const params = new URLSearchParams({
+                user_id: String(state.userId),
+                page: String(page),
+                per_page: "8",
+            });
+
+            const data = await request(`admin/logs?${params.toString()}`, {
+                method: "GET",
+                headers: getHeaders(),
+            });
+
+            state.admin.logs = data.logs || [];
+            state.admin.logPage = Number(data.pagination?.page || 1);
+            state.admin.logTotalPages = Number(data.pagination?.total_pages || 1);
+            state.admin.logTotal = Number(data.pagination?.total || 0);
+            renderAdminLogs();
+            setStatusMessage(elements.adminLogsStatus, state.admin.logTotal ? `جمعا ${state.admin.logTotal} گزارش ثبت شده است.` : "", "success");
+        } catch (error) {
+            setStatusMessage(elements.adminLogsStatus, error.message || settings.strings.networkError);
+        }
+    }
+
+    async function refreshAdminData(userPage = state.admin.userPage || 1, logPage = state.admin.logPage || 1) {
+        if (!isCurrentUserChatAdmin()) {
+            return;
+        }
+
+        await Promise.all([
+            loadAdminUsers(userPage),
+            loadAdminLogs(logPage),
+        ]);
     }
 
     function escapeHtml(text) {
@@ -748,17 +1143,34 @@
             return "";
         }
 
-        const messageId = Number(message.id || 0);
+        const statusClass = message.is_seen ? "is-seen" : "is-sent";
+        const statusLabel = getReceiptSummaryText(message);
+        const ticks = message.is_seen
+            ? '<span class="mychat-read-tick first">✓</span><span class="mychat-read-tick second">✓</span>'
+            : '<span class="mychat-read-tick single">✓</span>';
 
-        if (state.activeConversation.type === "direct") {
-            const statusClass = message.is_seen ? "is-seen" : "is-sent";
-            const statusLabel = getReceiptSummaryText(message);
-            return `<button type="button" class="mychat-read-status ${statusClass}" data-receipt-trigger="${messageId}" title="${escapeHtml(statusLabel)}" aria-label="${escapeHtml(statusLabel)}">${message.is_seen ? "✓✓" : "✓"}</button>`;
+        return `<span class="mychat-read-status ${statusClass}" title="${escapeHtml(statusLabel)}" aria-label="${escapeHtml(statusLabel)}">${ticks}</span>`;
+    }
+
+    function createReceiptViewerTriggerMarkup(message, isMine) {
+        if (!isMine) {
+            return "";
         }
 
-        const seenLabel = getReceiptSummaryText(message);
-        const count = Number(message.seen_count || 0);
-        return `<button type="button" class="mychat-read-meta${count > 0 ? " is-active" : ""}" data-receipt-trigger="${messageId}" title="${escapeHtml(seenLabel)}" aria-label="${escapeHtml(seenLabel)}">${count > 0 ? `سین ${count} نفر` : "بدون سین"}</button>`;
+        const messageId = Number(message.id || 0);
+        const statusLabel = getReceiptSummaryText(message);
+        return `
+            <button type="button" class="mychat-receipt-trigger" data-receipt-trigger="${messageId}" title="${escapeHtml(statusLabel)}" aria-label="نمایش فهرست افرادی که پیام را دیده‌اند">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M12 5h7"></path>
+                    <path d="M12 12h7"></path>
+                    <path d="M12 19h7"></path>
+                    <path d="M5 6h.01"></path>
+                    <path d="M5 12h.01"></path>
+                    <path d="M5 18h.01"></path>
+                </svg>
+            </button>
+        `;
     }
 
     function updateMessageReceipt(messageId, receipt) {
@@ -774,7 +1186,7 @@
         };
 
         const tools = messageItem.querySelector(".mychat-message-tools");
-        if (tools && state.activeConversation.type === "direct") {
+        if (tools) {
             const existingStatus = tools.querySelector(".mychat-read-status");
             const statusMarkup = createReceiptStatusMarkup(receipt, true);
 
@@ -785,17 +1197,6 @@
             if (statusMarkup) {
                 tools.insertAdjacentHTML("beforeend", statusMarkup);
             }
-        }
-
-        let metaNode = messageItem.querySelector(".mychat-read-meta");
-        const metaMarkup = state.activeConversation.type === "global" ? createReceiptStatusMarkup(receipt, true) : "";
-
-        if (metaNode) {
-            metaNode.remove();
-        }
-
-        if (metaMarkup) {
-            messageItem.insertAdjacentHTML("beforeend", metaMarkup);
         }
     }
 
@@ -820,6 +1221,26 @@
         elements.receiptViewerBody.innerHTML = "";
     }
 
+    function clearReceiptSelection() {
+        elements.messages.querySelectorAll(".mychat-message.is-receipt-selected").forEach((messageItem) => {
+            messageItem.classList.remove("is-receipt-selected");
+        });
+    }
+
+    function toggleReceiptSelection(messageItem) {
+        if (!messageItem || !messageItem.classList.contains("is-sent")) {
+            clearReceiptSelection();
+            return;
+        }
+
+        const shouldSelect = !messageItem.classList.contains("is-receipt-selected");
+        clearReceiptSelection();
+
+        if (shouldSelect) {
+            messageItem.classList.add("is-receipt-selected");
+        }
+    }
+
     function createReceiptViewerMarkup(receipt) {
         const seenBy = Array.isArray(receipt?.seen_by) ? receipt.seen_by : [];
 
@@ -828,6 +1249,10 @@
         }
 
         return `
+            <div class="mychat-receipt-summary">
+                <strong>${state.activeConversation.type === "direct" ? "پیام توسط طرف مقابل دیده شده است" : `این پیام را ${seenBy.length} نفر دیده‌اند`}</strong>
+                <span>${state.activeConversation.type === "direct" ? "زمان دقیق مشاهده در ادامه آمده است." : "فهرست زیر بر اساس اطلاعات سین ثبت‌شده نمایش داده می‌شود."}</span>
+            </div>
             <div class="mychat-receipt-list">
                 ${seenBy.map((item) => `
                     <div class="mychat-receipt-item">
@@ -835,7 +1260,7 @@
                             <strong>${escapeHtml(item.username || "کاربر")}</strong>
                             <span>${escapeHtml(formatExactTime(item.seen_at) || "زمان ثبت نشده")}</span>
                         </div>
-                        <span class="mychat-receipt-badge">دیده</span>
+                        <span class="mychat-receipt-badge">${state.activeConversation.type === "direct" ? "✓✓" : "دیده"}</span>
                     </div>
                 `).join("")}
             </div>
@@ -848,10 +1273,13 @@
         }
 
         const receipt = state.messageReceipts[String(messageId)] || null;
+        const messageItem = elements.messages.querySelector(`[data-id="${String(messageId)}"]`);
 
-        if (!receipt) {
+        if (!receipt || !messageItem || !messageItem.classList.contains("is-sent")) {
             return;
         }
+
+        clearReceiptSelection();
 
         elements.receiptViewerTitle.textContent = state.activeConversation.type === "direct" ? "زمان دیده شدن" : "چه کسانی پیام را دیده‌اند";
         elements.receiptViewerBody.innerHTML = createReceiptViewerMarkup(receipt);
@@ -875,6 +1303,10 @@
     }
 
     function resetSwipeGesture() {
+        if (state.swipeGesture?.longPressTimer) {
+            window.clearTimeout(state.swipeGesture.longPressTimer);
+        }
+
         if (state.swipeGesture?.messageItem) {
             state.swipeGesture.messageItem.classList.remove("is-swiping");
             state.swipeGesture.messageItem.style.transform = "";
@@ -911,6 +1343,18 @@
             deltaX: 0,
             hasLockedDirection: false,
             isHorizontal: false,
+            longPressTimer: messageItem.classList.contains("is-sent")
+                ? window.setTimeout(() => {
+                    const messageId = Number(messageItem.dataset.id || 0);
+
+                    if (messageId > 0) {
+                        state.swipeGesture = null;
+                        messageItem.classList.remove("is-swiping");
+                        messageItem.style.transform = "";
+                        openReceiptViewer(messageId);
+                    }
+                }, 420)
+                : null,
         };
     }
 
@@ -927,6 +1371,11 @@
 
         const deltaX = point.clientX - state.swipeGesture.startX;
         const deltaY = point.clientY - state.swipeGesture.startY;
+
+        if (state.swipeGesture.longPressTimer && (Math.abs(deltaX) > 8 || Math.abs(deltaY) > 8)) {
+            window.clearTimeout(state.swipeGesture.longPressTimer);
+            state.swipeGesture.longPressTimer = null;
+        }
 
         if (!state.swipeGesture.hasLockedDirection) {
             if (Math.abs(deltaX) < 8 && Math.abs(deltaY) < 8) {
@@ -955,6 +1404,11 @@
     function handleSwipeEnd() {
         if (!state.swipeGesture) {
             return;
+        }
+
+        if (state.swipeGesture.longPressTimer) {
+            window.clearTimeout(state.swipeGesture.longPressTimer);
+            state.swipeGesture.longPressTimer = null;
         }
 
         const shouldReply = state.swipeGesture.isHorizontal && state.swipeGesture.deltaX <= -56;
@@ -1096,11 +1550,13 @@
             item.dataset.id = String(message.id);
             item.dataset.username = isMine ? "شما" : String(message.username || `کاربر ${message.user_id}`);
             item.dataset.summary = getMessageSummary(message);
+            item.dataset.userId = String(message.user_id || 0);
 
             item.innerHTML = `
                 <div class="mychat-message-head">
                     <span class="mychat-author" style="--mychat-author-color: ${authorColor}">${escapeHtml(isMine ? "شما" : message.username || `کاربر ${message.user_id}`)}</span>
                     <div class="mychat-message-tools">
+                        ${createReceiptViewerTriggerMarkup(message, isMine)}
                         <time class="mychat-time">${escapeHtml(formatTime(message.created_at))}</time>
                         ${createReceiptStatusMarkup(message, isMine)}
                     </div>
@@ -1108,7 +1564,6 @@
                 ${createReplyMarkup(message)}
                 ${createMediaMarkup(message)}
                 ${message.message ? `<p class="mychat-text">${escapeHtml(message.message)}</p>` : ""}
-                ${state.activeConversation.type === "global" ? createReceiptStatusMarkup(message, isMine) : ""}
             `;
 
             fragment.appendChild(item);
@@ -1201,12 +1656,13 @@
             const roomKey = getConversationKey("direct", Number(user.id));
             const initial = String(user.username || "?").charAt(0).toUpperCase();
             const unreadCount = Number(user.unread_count || 0);
+            const subtitle = user.is_self ? "یادداشت‌ها و پیام‌های شخصی" : "گفتگوی خصوصی";
             items.push(`
                 <button type="button" class="mychat-room-item ${activeKey === roomKey ? "is-active" : ""}" data-type="direct" data-recipient-id="${user.id}">
                     <span class="mychat-room-avatar">${escapeHtml(initial)}</span>
                     <span class="mychat-room-copy">
                         <strong>${escapeHtml(user.username)}</strong>
-                        <small>گفتگوی خصوصی</small>
+                        <small>${subtitle}</small>
                     </span>
                     ${unreadCount > 0 ? `<span class="mychat-room-badge" aria-label="${formatUnreadCount(unreadCount)} پیام نخوانده">${formatUnreadCount(unreadCount)}</span>` : ""}
                 </button>
@@ -1309,7 +1765,7 @@
                 type: "direct",
                 recipientId: Number(selectedUser.id),
                 title: selectedUser.username,
-                subtitle: "گفتگوی خصوصی",
+                subtitle: selectedUser.is_self ? "یادداشت‌ها و پیام‌های شخصی" : "گفتگوی خصوصی",
             };
         } else {
             state.activeConversation = {
@@ -1558,6 +2014,7 @@
     elements.sidebarClose.addEventListener("click", closeSidebar);
     elements.sidebarOverlay.addEventListener("click", closeSidebar);
     elements.messages.addEventListener("scroll", () => {
+        clearReceiptSelection();
         if (elements.messages.scrollTop <= 120) {
             loadOlderMessages().catch(() => {
                 state.isLoadingOlderMessages = false;
@@ -1585,15 +2042,36 @@
 
         const mediaButton = event.target.closest("[data-media-open]");
 
-        if (!mediaButton) {
+        if (mediaButton) {
+            clearReceiptSelection();
+            openMediaViewer(
+                mediaButton.dataset.mediaOpen,
+                mediaButton.dataset.mediaUrl,
+                decodeDataValue(mediaButton.dataset.mediaName) || getFileNameFromUrl(mediaButton.dataset.mediaUrl)
+            );
             return;
         }
 
-        openMediaViewer(
-            mediaButton.dataset.mediaOpen,
-            mediaButton.dataset.mediaUrl,
-            decodeDataValue(mediaButton.dataset.mediaName) || getFileNameFromUrl(mediaButton.dataset.mediaUrl)
-        );
+        const messageItem = event.target.closest(".mychat-message");
+
+        if (isTouchLikeInterface()) {
+            toggleReceiptSelection(messageItem);
+            return;
+        }
+
+        if (!messageItem) {
+            clearReceiptSelection();
+        }
+    });
+    elements.messages.addEventListener("contextmenu", (event) => {
+        const messageItem = event.target.closest(".mychat-message.is-sent");
+
+        if (!messageItem) {
+            return;
+        }
+
+        event.preventDefault();
+        openReceiptViewer(Number(messageItem.dataset.id || 0));
     });
     elements.messages.addEventListener("touchstart", handleSwipeStart, { passive: true });
     elements.messages.addEventListener("touchmove", handleSwipeMove, { passive: false });
@@ -1735,6 +2213,271 @@
         });
     }
 
+    if (elements.adminGenerateCreatePassword && elements.adminCreateForm) {
+        elements.adminGenerateCreatePassword.addEventListener("click", () => {
+            const password = generateSecurePassword();
+            const passwordInput = elements.adminCreateForm.elements.password;
+
+            if (passwordInput) {
+                passwordInput.value = password;
+                passwordInput.focus();
+                passwordInput.select();
+            }
+
+            setCreatePasswordOutput(password);
+            setStatusMessage(elements.adminCreateStatus, "رمز تصادفی جدید ساخته شد.", "success");
+        });
+    }
+
+    if (elements.adminCopyCreatePassword && elements.adminCreateForm) {
+        elements.adminCopyCreatePassword.addEventListener("click", async () => {
+            const passwordInput = elements.adminCreateForm.elements.password;
+            const password = String(passwordInput?.value || elements.adminCreatePasswordValue?.textContent || "").trim();
+
+            if (!password) {
+                setStatusMessage(elements.adminCreateStatus, "ابتدا یک رمز بساز یا وارد کن.");
+                return;
+            }
+
+            try {
+                await copyTextToClipboard(password);
+                setStatusMessage(elements.adminCreateStatus, "رمز در کلیپ‌بورد کپی شد.", "success");
+            } catch (error) {
+                setStatusMessage(elements.adminCreateStatus, "کپی رمز انجام نشد.");
+            }
+        });
+    }
+
+    if (elements.adminCreateForm) {
+        elements.adminCreateForm.addEventListener("submit", async (event) => {
+            event.preventDefault();
+
+            const submitButton = elements.adminCreateForm.querySelector('button[type="submit"]');
+            const formData = new FormData(elements.adminCreateForm);
+            const username = String(formData.get("username") || "").trim();
+            const password = String(formData.get("password") || "").trim();
+
+            submitButton.disabled = true;
+            setStatusMessage(elements.adminCreateStatus, "در حال ساخت کاربر...");
+
+            try {
+                const data = await request("admin/users", {
+                    method: "POST",
+                    headers: { ...getHeaders({ "Content-Type": "application/json" }) },
+                    body: JSON.stringify({
+                        user_id: state.userId,
+                        username,
+                        password,
+                    }),
+                });
+
+                elements.adminCreateForm.reset();
+                setCreatePasswordOutput(data.generated_password || "");
+                setStatusMessage(elements.adminCreateStatus, data.message || "کاربر جدید ساخته شد.", "success");
+                state.admin.userPage = 1;
+                state.admin.logPage = 1;
+                await refreshAdminData(1, 1);
+                await loadContacts();
+            } catch (error) {
+                setStatusMessage(elements.adminCreateStatus, error.message || settings.strings.networkError);
+            } finally {
+                submitButton.disabled = false;
+            }
+        });
+    }
+
+    if (elements.adminSearchForm) {
+        elements.adminSearchForm.addEventListener("submit", async (event) => {
+            event.preventDefault();
+            state.admin.search = String(elements.adminSearchInput?.value || "").trim();
+            state.admin.userPage = 1;
+            await loadAdminUsers(1);
+        });
+    }
+
+    if (elements.adminClearSearch) {
+        elements.adminClearSearch.addEventListener("click", async () => {
+            state.admin.search = "";
+            if (elements.adminSearchInput) {
+                elements.adminSearchInput.value = "";
+            }
+            await loadAdminUsers(1);
+        });
+    }
+
+    if (elements.adminUsersPagination) {
+        elements.adminUsersPagination.addEventListener("click", async (event) => {
+            const button = event.target.closest("[data-admin-users-page]");
+
+            if (!button) {
+                return;
+            }
+
+            await loadAdminUsers(Number(button.dataset.adminUsersPage || 1));
+        });
+    }
+
+    if (elements.adminLogsPagination) {
+        elements.adminLogsPagination.addEventListener("click", async (event) => {
+            const button = event.target.closest("[data-admin-logs-page]");
+
+            if (!button) {
+                return;
+            }
+
+            await loadAdminLogs(Number(button.dataset.adminLogsPage || 1));
+        });
+    }
+
+    if (elements.adminUserList) {
+        elements.adminUserList.addEventListener("click", async (event) => {
+            const generateButton = event.target.closest("[data-admin-generate-password]");
+
+            if (generateButton) {
+                const form = generateButton.closest("form");
+                const input = form?.querySelector('input[name="password"]');
+
+                if (!input) {
+                    return;
+                }
+
+                input.value = generateSecurePassword();
+                input.focus();
+                input.select();
+                setStatusMessage(elements.adminUsersStatus, "رمز تصادفی جدید برای کاربر ساخته شد.", "success");
+                return;
+            }
+
+            const copyButton = event.target.closest("[data-admin-copy-password]");
+
+            if (copyButton) {
+                const form = copyButton.closest("form");
+                const input = form?.querySelector('input[name="password"]');
+                const password = String(input?.value || "").trim();
+
+                if (!password) {
+                    setStatusMessage(elements.adminUsersStatus, "ابتدا رمز را تولید یا وارد کن.");
+                    return;
+                }
+
+                try {
+                    await copyTextToClipboard(password);
+                    setStatusMessage(elements.adminUsersStatus, "رمز در کلیپ‌بورد کپی شد.", "success");
+                } catch (error) {
+                    setStatusMessage(elements.adminUsersStatus, "کپی رمز انجام نشد.");
+                }
+                return;
+            }
+
+            const deleteButton = event.target.closest("[data-admin-delete-user]");
+
+            if (deleteButton) {
+                const targetUserId = Number(deleteButton.dataset.adminDeleteUser || 0);
+                const targetUsername = deleteButton.dataset.adminDeleteUsername || "این کاربر";
+
+                if (!window.confirm(`کاربر ${targetUsername} حذف شود؟ تمام پیام‌ها و داده‌های وابسته هم حذف می‌شوند.`)) {
+                    return;
+                }
+
+                deleteButton.disabled = true;
+                setStatusMessage(elements.adminUsersStatus, "در حال حذف کاربر...");
+
+                try {
+                    const data = await request("admin/users/delete", {
+                        method: "POST",
+                        headers: { ...getHeaders({ "Content-Type": "application/json" }) },
+                        body: JSON.stringify({
+                            user_id: state.userId,
+                            target_user_id: targetUserId,
+                        }),
+                    });
+
+                    setStatusMessage(elements.adminUsersStatus, data.message || "کاربر حذف شد.", "success");
+                    await refreshAdminData(state.admin.userPage, 1);
+                    await loadContacts();
+                } catch (error) {
+                    setStatusMessage(elements.adminUsersStatus, error.message || settings.strings.networkError);
+                } finally {
+                    deleteButton.disabled = false;
+                }
+            }
+        });
+
+        elements.adminUserList.addEventListener("submit", async (event) => {
+            const updateForm = event.target.closest("[data-admin-update-form]");
+            const resetForm = event.target.closest("[data-admin-reset-form]");
+
+            if (!updateForm && !resetForm) {
+                return;
+            }
+
+            event.preventDefault();
+
+            if (updateForm) {
+                const submitButton = updateForm.querySelector('button[type="submit"]');
+                const usernameInput = updateForm.querySelector('input[name="username"]');
+                const targetUserId = Number(updateForm.dataset.userId || 0);
+                submitButton.disabled = true;
+                setStatusMessage(elements.adminUsersStatus, "در حال ذخیره نام کاربری...");
+
+                try {
+                    const data = await request("admin/users/update", {
+                        method: "POST",
+                        headers: { ...getHeaders({ "Content-Type": "application/json" }) },
+                        body: JSON.stringify({
+                            user_id: state.userId,
+                            target_user_id: targetUserId,
+                            username: String(usernameInput?.value || "").trim(),
+                        }),
+                    });
+
+                    setStatusMessage(elements.adminUsersStatus, data.message || "نام کاربری ذخیره شد.", "success");
+                    await refreshAdminData(state.admin.userPage, 1);
+                    await loadContacts();
+                } catch (error) {
+                    setStatusMessage(elements.adminUsersStatus, error.message || settings.strings.networkError);
+                } finally {
+                    submitButton.disabled = false;
+                }
+
+                return;
+            }
+
+            if (resetForm) {
+                const submitButton = resetForm.querySelector('button[type="submit"]');
+                const passwordInput = resetForm.querySelector('input[name="password"]');
+                const targetUserId = Number(resetForm.dataset.userId || 0);
+                submitButton.disabled = true;
+                setStatusMessage(elements.adminUsersStatus, "در حال ریست رمز عبور...");
+
+                try {
+                    const data = await request("admin/users/reset-password", {
+                        method: "POST",
+                        headers: { ...getHeaders({ "Content-Type": "application/json" }) },
+                        body: JSON.stringify({
+                            user_id: state.userId,
+                            target_user_id: targetUserId,
+                            password: String(passwordInput?.value || "").trim(),
+                        }),
+                    });
+
+                    if (passwordInput) {
+                        passwordInput.value = data.generated_password || "";
+                        passwordInput.focus();
+                        passwordInput.select();
+                    }
+
+                    setStatusMessage(elements.adminUsersStatus, `${data.message || "رمز کاربر ریست شد."} رمز جدید آماده کپی است.`, "success");
+                    await refreshAdminData(state.admin.userPage, 1);
+                } catch (error) {
+                    setStatusMessage(elements.adminUsersStatus, error.message || settings.strings.networkError);
+                } finally {
+                    submitButton.disabled = false;
+                }
+            }
+        });
+    }
+
     elements.composer.addEventListener("submit", async (event) => {
         event.preventDefault();
 
@@ -1824,6 +2567,7 @@
     applyTheme(state.themePreference);
     resizeComposer();
     renderContacts();
+    renderAdminPanelVisibility();
 
     if (state.token && state.userId) {
         bootstrapChat().catch(() => {

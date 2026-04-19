@@ -23,6 +23,7 @@
     --mychat-focus-ring: rgba(127, 171, 193, 0.18);
     --mychat-shell-tint: rgba(233, 242, 247, 0.24);
     --mychat-panel-opaque: rgba(233, 242, 247, 0.98);
+    --mychat-read-seen: #39a9ff;
 }
 
 .mychat-app[data-theme="dark"] {
@@ -48,6 +49,7 @@
     --mychat-focus-ring: rgba(127, 171, 193, 0.18);
     --mychat-shell-tint: rgba(36, 53, 62, 0.32);
     --mychat-panel-opaque: rgba(36, 53, 62, 0.98);
+    --mychat-read-seen: #63c7ff;
 }
 
 html,
@@ -559,21 +561,94 @@ body {
     gap: 6px;
 }
 
-.mychat-read-status {
+.mychat-receipt-trigger {
     appearance: none;
+    width: 22px;
+    height: 22px;
     border: 0;
+    border-radius: 8px;
     background: transparent;
-    padding: 0;
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: -1px;
+    color: var(--mychat-muted);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    opacity: 0;
+    pointer-events: none;
+    transform: scale(0.9);
+    transition: background 0.18s ease, color 0.18s ease, opacity 0.18s ease, transform 0.18s ease;
+}
+
+.mychat-receipt-trigger svg {
+    width: 14px;
+    height: 14px;
+}
+
+.mychat-receipt-trigger:hover,
+.mychat-receipt-trigger:focus-visible {
+    background: var(--mychat-accent-faint);
+    color: var(--mychat-read-seen);
+    outline: none;
+}
+
+.mychat-message.is-sent.is-receipt-selected {
+    box-shadow: 0 0 0 2px rgba(57, 169, 255, 0.18), 0 8px 18px rgba(20, 49, 70, 0.08);
+}
+
+.mychat-message.is-sent.is-receipt-selected .mychat-receipt-trigger {
+    opacity: 1;
+    pointer-events: auto;
+    transform: scale(1);
+}
+
+.mychat-read-status {
+    position: relative;
+    min-width: 17px;
+    height: 12px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-end;
     color: var(--mychat-muted);
     white-space: nowrap;
-    cursor: pointer;
 }
 
 .mychat-read-status.is-seen {
-    color: var(--mychat-accent-dark);
+    color: var(--mychat-read-seen);
+}
+
+.mychat-read-tick {
+    display: inline-block;
+    font-size: 12px;
+    line-height: 1;
+    font-weight: 700;
+    letter-spacing: -1px;
+}
+
+.mychat-read-tick.single {
+    transform: translateY(-0.5px);
+}
+
+.mychat-read-tick.first,
+.mychat-read-tick.second {
+    position: absolute;
+    top: 0;
+}
+
+.mychat-read-tick.first {
+    right: 6px;
+}
+
+.mychat-read-tick.second {
+    right: 0;
+}
+
+@media (hover: hover) and (pointer: fine) {
+    .mychat-message.is-sent:hover .mychat-receipt-trigger,
+    .mychat-message.is-sent:focus-within .mychat-receipt-trigger {
+        opacity: 1;
+        pointer-events: auto;
+        transform: scale(1);
+    }
 }
 
 .mychat-author {
@@ -594,24 +669,6 @@ body {
     word-break: break-word;
     line-height: 1.45;
     font-size: 13px;
-}
-
-.mychat-read-meta {
-    appearance: none;
-    border: 0;
-    background: transparent;
-    padding: 0;
-    margin-top: 2px;
-    font-size: 10px;
-    line-height: 1.4;
-    color: var(--mychat-muted);
-    text-align: right;
-    word-break: break-word;
-    cursor: pointer;
-}
-
-.mychat-read-meta.is-active {
-    color: var(--mychat-accent-dark);
 }
 
 .mychat-reply-chip {
@@ -996,9 +1053,9 @@ body {
 .mychat-account-viewer-dialog {
     position: relative;
     z-index: 1;
-    width: min(92vw, 460px);
+    width: min(94vw, 980px);
     max-width: calc(100vw - 20px);
-    max-height: min(84vh, 620px);
+    max-height: min(90vh, 760px);
     display: grid;
     grid-template-rows: auto minmax(0, 1fr);
     border-radius: 24px;
@@ -1075,6 +1132,14 @@ body {
     margin-top: 2px;
 }
 
+.mychat-status[data-tone="success"] {
+    color: var(--mychat-accent-dark);
+}
+
+.mychat-status[data-tone="muted"] {
+    color: var(--mychat-muted);
+}
+
 .mychat-password-input-wrap {
     position: relative;
     display: block;
@@ -1107,9 +1172,182 @@ body {
     color: var(--mychat-accent-dark);
 }
 
+.mychat-secondary-btn {
+    min-height: 44px;
+    padding: 0 16px;
+    border-radius: 16px;
+    background: var(--mychat-accent-soft);
+    color: var(--mychat-accent-dark);
+    font-weight: 700;
+}
+
+.mychat-secondary-btn[disabled],
+.mychat-admin-danger-btn[disabled] {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.mychat-admin-panel {
+    display: grid;
+    gap: 14px;
+}
+
+.mychat-admin-section-head,
+.mychat-admin-card-head,
+.mychat-admin-user-head,
+.mychat-admin-log-head,
+.mychat-admin-pagination {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.mychat-admin-section-head {
+    padding: 16px 18px;
+    border-radius: 20px;
+    background: linear-gradient(135deg, var(--mychat-panel-strong), var(--mychat-accent));
+    color: #fff8ea;
+}
+
+.mychat-admin-section-head strong,
+.mychat-admin-card-head strong,
+.mychat-admin-user-copy strong,
+.mychat-admin-log-head strong {
+    display: block;
+}
+
+.mychat-admin-section-head span,
+.mychat-admin-card-head span,
+.mychat-admin-user-copy span,
+.mychat-admin-log-head span,
+.mychat-admin-log-item small,
+.mychat-admin-pagination-copy small {
+    color: var(--mychat-muted);
+    font-size: 12px;
+}
+
+.mychat-admin-section-head span,
+.mychat-admin-section-head .mychat-admin-chip {
+    color: rgba(255, 248, 234, 0.92);
+}
+
+.mychat-admin-chip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 32px;
+    padding: 0 12px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.16);
+    font-size: 12px;
+    font-weight: 700;
+    flex-shrink: 0;
+}
+
+.mychat-admin-card,
+.mychat-admin-user-card,
+.mychat-admin-log-item,
+.mychat-admin-password-output,
+.mychat-admin-empty {
+    padding: 16px;
+    border-radius: 20px;
+    background: var(--mychat-panel);
+}
+
+.mychat-admin-card,
+.mychat-admin-user-card,
+.mychat-admin-log-item,
+.mychat-admin-password-output,
+.mychat-admin-empty,
+.mychat-admin-user-list,
+.mychat-admin-log-list {
+    display: grid;
+    gap: 12px;
+}
+
+.mychat-admin-search-form {
+    margin-top: 10px;
+}
+
+.mychat-admin-inline-form {
+    gap: 10px;
+}
+
+.mychat-admin-inline-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.mychat-admin-inline-actions .mychat-primary-btn,
+.mychat-admin-inline-actions .mychat-secondary-btn {
+    min-height: 42px;
+}
+
+.mychat-admin-submit-btn {
+    padding: 0 16px;
+}
+
+.mychat-admin-danger-row {
+    justify-content: flex-start;
+}
+
+.mychat-admin-danger-btn {
+    background: rgba(221, 91, 83, 0.12);
+    color: var(--mychat-danger);
+}
+
+.mychat-admin-user-copy,
+.mychat-admin-pagination-copy {
+    min-width: 0;
+    display: grid;
+    gap: 4px;
+}
+
+.mychat-admin-user-copy span,
+.mychat-admin-log-item p,
+.mychat-admin-log-item small,
+.mychat-admin-pagination-copy small {
+    margin: 0;
+}
+
+.mychat-admin-password-output strong,
+.mychat-admin-password-output span {
+    overflow-wrap: anywhere;
+}
+
+.mychat-admin-log-item p {
+    color: var(--mychat-text);
+    line-height: 1.7;
+}
+
+.mychat-admin-empty {
+    color: var(--mychat-muted);
+    text-align: center;
+}
+
 .mychat-receipt-list {
     display: grid;
     gap: 10px;
+}
+
+.mychat-receipt-summary {
+    display: grid;
+    gap: 4px;
+    padding: 14px 16px;
+    border-radius: 18px;
+    background: var(--mychat-panel);
+}
+
+.mychat-receipt-summary strong {
+    font-size: 14px;
+}
+
+.mychat-receipt-summary span {
+    font-size: 12px;
+    line-height: 1.6;
+    color: var(--mychat-muted);
 }
 
 .mychat-receipt-item {
@@ -1153,6 +1391,7 @@ body {
     font-size: 11px;
     font-weight: 700;
     flex-shrink: 0;
+    letter-spacing: -0.5px;
 }
 
 .mychat-receipt-empty {
@@ -1242,6 +1481,29 @@ body {
 }
 
 @media (max-width: 919px) {
+    .mychat-account-viewer-dialog {
+        width: min(96vw, 680px);
+    }
+
+    .mychat-admin-section-head,
+    .mychat-admin-card-head,
+    .mychat-admin-user-head,
+    .mychat-admin-log-head,
+    .mychat-admin-pagination {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .mychat-admin-inline-actions {
+        flex-direction: column;
+    }
+
+    .mychat-admin-inline-actions .mychat-primary-btn,
+    .mychat-admin-inline-actions .mychat-secondary-btn,
+    .mychat-admin-danger-btn {
+        width: 100%;
+    }
+
     .mychat-message::before {
         left: 8px;
     }

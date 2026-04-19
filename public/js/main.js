@@ -107,6 +107,7 @@
         uploadProgress: 0,
         seenMarker: "",
         messageReceipts: {},
+        messageActionTargetId: 0,
         admin: createAdminState(),
     };
 
@@ -143,6 +144,10 @@
         receiptViewer: document.getElementById("mychat-receipt-viewer"),
         receiptViewerTitle: document.getElementById("mychat-receipt-viewer-title"),
         receiptViewerBody: document.getElementById("mychat-receipt-viewer-body"),
+        messageActionsViewer: document.getElementById("mychat-message-actions-viewer"),
+        messageActionsTitle: document.getElementById("mychat-message-actions-title"),
+        messageActionsSubtitle: document.getElementById("mychat-message-actions-subtitle"),
+        messageActionsList: document.getElementById("mychat-message-actions-list"),
         accountViewer: document.getElementById("mychat-account-viewer"),
         accountUsername: document.getElementById("mychat-account-username"),
         passwordForm: document.getElementById("mychat-password-form"),
@@ -368,6 +373,8 @@
         renderEmpty();
         resetComposer();
         resetAdminPanelState();
+        closeMessageActionViewer();
+        closeReceiptViewer();
         closeAccountViewer();
         closeSidebar();
         elements.loginStatus.textContent = "";
@@ -1193,39 +1200,11 @@
     }
 
     function createReceiptViewerTriggerMarkup(message, isMine) {
-        if (!isMine) {
-            return "";
-        }
-
-        const messageId = Number(message.id || 0);
-        const statusLabel = getReceiptSummaryText(message);
-        return `
-            <button type="button" class="mychat-receipt-trigger" data-receipt-trigger="${messageId}" title="${escapeHtml(statusLabel)}" aria-label="نمایش فهرست افرادی که پیام را دیده‌اند">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z"></path>
-                    <circle cx="12" cy="12" r="2.8"></circle>
-                </svg>
-                <span class="mychat-receipt-trigger-label">سین‌ها</span>
-            </button>
-        `;
+        return "";
     }
 
     function createMessageEditTriggerMarkup(message, isMine) {
-        if (!isMessageEditable(message, isMine)) {
-            return "";
-        }
-
-        const messageId = Number(message.id || 0);
-
-        return `
-            <button type="button" class="mychat-message-edit-trigger" data-message-edit="${messageId}" title="ویرایش پیام" aria-label="ویرایش پیام">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M12 20h9"></path>
-                    <path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4 12.5-12.5Z"></path>
-                </svg>
-                <span class="mychat-message-edit-trigger-label">ویرایش</span>
-            </button>
-        `;
+        return "";
     }
 
     function updateMessageReceipt(messageId, receipt) {
@@ -1332,6 +1311,65 @@
         elements.receiptViewer.setAttribute("aria-hidden", "true");
         elements.receiptViewerTitle.textContent = "جزئیات سین";
         elements.receiptViewerBody.innerHTML = "";
+    }
+
+    function closeMessageActionViewer() {
+        if (!elements.messageActionsViewer) {
+            return;
+        }
+
+        elements.messageActionsViewer.classList.add("is-hidden");
+        elements.messageActionsViewer.setAttribute("aria-hidden", "true");
+        elements.messageActionsList.innerHTML = "";
+        state.messageActionTargetId = 0;
+        clearReceiptSelection();
+    }
+
+    function openMessageActionViewer(messageItem) {
+        if (!elements.messageActionsViewer || !messageItem || !messageItem.classList.contains("is-sent")) {
+            return;
+        }
+
+        const messageId = Number(messageItem.dataset.id || 0);
+
+        if (messageId <= 0) {
+            return;
+        }
+
+        const text = messageItem.querySelector(".mychat-text")?.textContent || "";
+        const canEdit = String(text).trim() !== "" || Boolean(messageItem.querySelector(".mychat-media, .mychat-file-card"));
+        const actions = [];
+
+        if (canEdit) {
+            actions.push({
+                type: "edit",
+                label: "ویرایش پیام",
+                description: "متن همین پیام را عوض کن.",
+            });
+        }
+
+        actions.push({
+            type: "info",
+            label: "اطلاعات پیام",
+            description: state.activeConversation.type === "direct" ? "زمان ارسال و دیده‌شدن پیام را ببین." : "فهرست افرادی که پیام را دیده‌اند ببین.",
+        });
+
+        if (actions.length === 0) {
+            return;
+        }
+
+        state.messageActionTargetId = messageId;
+        toggleReceiptSelection(messageItem);
+        elements.messageActionsTitle.textContent = "عملیات پیام";
+        elements.messageActionsSubtitle.textContent = messageItem.dataset.summary || "پیام انتخاب شده";
+        elements.messageActionsList.innerHTML = actions.map((action) => `
+            <button type="button" class="mychat-message-action-btn" data-message-action="${action.type}">
+                <strong>${escapeHtml(action.label)}</strong>
+                <span>${escapeHtml(action.description)}</span>
+            </button>
+        `).join("");
+        elements.messageActionsViewer.classList.remove("is-hidden");
+        elements.messageActionsViewer.setAttribute("aria-hidden", "false");
     }
 
     function isEditingMessage() {
@@ -1458,7 +1496,7 @@
             return;
         }
 
-        clearReceiptSelection();
+    closeMessageActionViewer();
 
         elements.receiptViewerTitle.textContent = state.activeConversation.type === "direct" ? "زمان دیده شدن" : "چه کسانی پیام را دیده‌اند";
         elements.receiptViewerBody.innerHTML = createReceiptViewerMarkup(receipt);
@@ -1524,13 +1562,11 @@
             isHorizontal: false,
             longPressTimer: messageItem.classList.contains("is-sent")
                 ? window.setTimeout(() => {
-                    const messageId = Number(messageItem.dataset.id || 0);
-
-                    if (messageId > 0) {
+                    if (Number(messageItem.dataset.id || 0) > 0) {
                         state.swipeGesture = null;
                         messageItem.classList.remove("is-swiping");
                         messageItem.style.transform = "";
-                        openReceiptViewer(messageId);
+                        openMessageActionViewer(messageItem);
                     }
                 }, 420)
                 : null,
@@ -1967,6 +2003,8 @@
         state.lastId = 0;
         state.seenMarker = "";
         state.messageReceipts = {};
+        closeMessageActionViewer();
+        closeReceiptViewer();
         clearReplyTarget();
         clearEditTarget();
 
@@ -2250,30 +2288,6 @@
             return;
         }
 
-        const receiptTrigger = event.target.closest("[data-receipt-trigger]");
-
-        if (receiptTrigger) {
-            openReceiptViewer(Number(receiptTrigger.dataset.receiptTrigger || 0));
-            return;
-        }
-
-        const editTrigger = event.target.closest("[data-message-edit]");
-
-        if (editTrigger) {
-            const messageItem = editTrigger.closest(".mychat-message.is-sent");
-
-            if (!messageItem) {
-                return;
-            }
-
-            setEditTarget({
-                id: Number(editTrigger.dataset.messageEdit || 0),
-                message: messageItem.querySelector(".mychat-text")?.textContent || "",
-                summary: messageItem.dataset.summary || "پیام",
-            });
-            return;
-        }
-
         const mediaButton = event.target.closest("[data-media-open]");
 
         if (mediaButton) {
@@ -2300,7 +2314,7 @@
         }
 
         event.preventDefault();
-        openReceiptViewer(Number(messageItem.dataset.id || 0));
+        openMessageActionViewer(messageItem);
     });
     elements.messages.addEventListener("touchstart", handleSwipeStart, { passive: true });
     elements.messages.addEventListener("touchmove", handleSwipeMove, { passive: false });
@@ -2339,6 +2353,50 @@
         document.addEventListener("keydown", (event) => {
             if (event.key === "Escape" && !elements.receiptViewer.classList.contains("is-hidden")) {
                 closeReceiptViewer();
+            }
+        });
+    }
+
+    if (elements.messageActionsViewer) {
+        elements.messageActionsViewer.addEventListener("click", (event) => {
+            if (event.target.closest("[data-message-actions-close]")) {
+                closeMessageActionViewer();
+                return;
+            }
+
+            const actionButton = event.target.closest("[data-message-action]");
+
+            if (!actionButton || state.messageActionTargetId <= 0) {
+                return;
+            }
+
+            const messageItem = elements.messages.querySelector(`[data-id="${String(state.messageActionTargetId)}"]`);
+
+            if (!messageItem) {
+                closeMessageActionViewer();
+                return;
+            }
+
+            const action = actionButton.dataset.messageAction;
+
+            if (action === "edit") {
+                setEditTarget({
+                    id: state.messageActionTargetId,
+                    message: messageItem.querySelector(".mychat-text")?.textContent || "",
+                    summary: messageItem.dataset.summary || "پیام",
+                });
+                closeMessageActionViewer();
+                return;
+            }
+
+            if (action === "info") {
+                openReceiptViewer(state.messageActionTargetId);
+            }
+        });
+
+        document.addEventListener("keydown", (event) => {
+            if (event.key === "Escape" && !elements.messageActionsViewer.classList.contains("is-hidden")) {
+                closeMessageActionViewer();
             }
         });
     }

@@ -1254,7 +1254,7 @@
                 if (timeNode) {
                     timeNode.insertAdjacentHTML("afterend", statusMarkup);
                 } else {
-                    meta.insertAdjacentHTML("afterbegin", statusMarkup);
+                    meta.insertAdjacentHTML("beforeend", statusMarkup);
                 }
             }
         }
@@ -1300,7 +1300,13 @@
             const editedBadgeMarkup = createEditedBadgeMarkup({ edited_at: editedAt });
 
             if (editedBadgeMarkup) {
-                meta.insertAdjacentHTML("afterbegin", editedBadgeMarkup);
+                const timeNode = meta.querySelector(".mychat-time");
+
+                if (timeNode) {
+                    timeNode.insertAdjacentHTML("afterend", editedBadgeMarkup);
+                } else {
+                    meta.insertAdjacentHTML("beforeend", editedBadgeMarkup);
+                }
             }
         }
 
@@ -1766,11 +1772,11 @@
                 ${createMediaMarkup(message)}
                 ${message.message ? `<p class="mychat-text">${escapeHtml(message.message)}</p>` : ""}
                 <div class="mychat-message-meta ${isMine ? "is-sent" : "is-received"}">
-                    ${createEditedBadgeMarkup(message)}
                     <time class="mychat-time">${escapeHtml(formatTime(message.created_at))}</time>
-                    ${createMessageEditTriggerMarkup(message, isMine)}
                     ${createReceiptStatusMarkup(message, isMine)}
+                    ${createEditedBadgeMarkup(message)}
                     ${createReceiptViewerTriggerMarkup(message, isMine)}
+                    ${createMessageEditTriggerMarkup(message, isMine)}
                 </div>
             `;
 

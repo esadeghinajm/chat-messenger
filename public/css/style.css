@@ -95,6 +95,10 @@ body {
     display: none;
 }
 
+.is-hidden {
+    display: none !important;
+}
+
 .mychat-screen-login {
     display: grid;
     place-items: center;
@@ -550,33 +554,37 @@ body {
 
 .mychat-message-head {
     display: flex;
-    align-items: baseline;
-    justify-content: space-between;
+    align-items: center;
+    justify-content: flex-start;
     gap: 8px;
 }
 
-.mychat-message-tools {
+.mychat-message-meta {
     display: inline-flex;
     align-items: center;
     gap: 6px;
+    align-self: flex-end;
+    margin-top: 2px;
+}
+
+.mychat-message-meta.is-received {
+    align-self: flex-start;
 }
 
 .mychat-receipt-trigger {
     appearance: none;
-    width: 22px;
-    height: 22px;
-    border: 0;
-    border-radius: 8px;
-    background: transparent;
-    color: var(--mychat-muted);
+    min-height: 24px;
+    padding: 0 8px;
+    border: 1px solid rgba(57, 169, 255, 0.16);
+    border-radius: 999px;
+    background: rgba(57, 169, 255, 0.08);
+    color: var(--mychat-read-seen);
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    gap: 4px;
     cursor: pointer;
-    opacity: 0;
-    pointer-events: none;
-    transform: scale(0.9);
-    transition: background 0.18s ease, color 0.18s ease, opacity 0.18s ease, transform 0.18s ease;
+    transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease, transform 0.18s ease;
 }
 
 .mychat-receipt-trigger svg {
@@ -584,21 +592,19 @@ body {
     height: 14px;
 }
 
+.mychat-receipt-trigger-label {
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 1;
+}
+
 .mychat-receipt-trigger:hover,
 .mychat-receipt-trigger:focus-visible {
-    background: var(--mychat-accent-faint);
+    background: rgba(57, 169, 255, 0.14);
+    border-color: rgba(57, 169, 255, 0.28);
     color: var(--mychat-read-seen);
     outline: none;
-}
-
-.mychat-message.is-sent.is-receipt-selected {
-    box-shadow: 0 0 0 2px rgba(57, 169, 255, 0.18), 0 8px 18px rgba(20, 49, 70, 0.08);
-}
-
-.mychat-message.is-sent.is-receipt-selected .mychat-receipt-trigger {
-    opacity: 1;
-    pointer-events: auto;
-    transform: scale(1);
+    transform: translateY(-1px);
 }
 
 .mychat-read-status {
@@ -658,7 +664,7 @@ body {
 }
 
 .mychat-time {
-    font-size: 10px;
+    font-size: 11px;
     color: var(--mychat-muted);
     white-space: nowrap;
 }
@@ -1189,10 +1195,10 @@ body {
 
 .mychat-admin-panel {
     display: grid;
-    gap: 14px;
+    gap: 16px;
 }
 
-.mychat-admin-section-head,
+.mychat-admin-hero,
 .mychat-admin-card-head,
 .mychat-admin-user-head,
 .mychat-admin-log-head,
@@ -1203,21 +1209,60 @@ body {
     gap: 12px;
 }
 
-.mychat-admin-section-head {
-    padding: 16px 18px;
-    border-radius: 20px;
-    background: linear-gradient(135deg, var(--mychat-panel-strong), var(--mychat-accent));
+.mychat-admin-hero {
+    padding: 20px 22px;
+    border-radius: 28px;
+    background:
+        radial-gradient(circle at top left, rgba(255, 255, 255, 0.18), transparent 38%),
+        linear-gradient(135deg, #527a90 0%, #7fabc1 52%, #a9c5d4 100%);
     color: #fff8ea;
+    box-shadow: 0 18px 38px rgba(46, 67, 79, 0.18);
 }
 
-.mychat-admin-section-head strong,
+.mychat-admin-hero-copy,
+.mychat-admin-hero-side,
+.mychat-admin-grid,
+.mychat-admin-note-list,
+.mychat-admin-toolbar,
+.mychat-admin-form-grid {
+    display: grid;
+    gap: 12px;
+}
+
+.mychat-admin-grid {
+    grid-template-columns: minmax(0, 0.98fr) minmax(0, 1.22fr);
+    align-items: start;
+}
+
+.mychat-admin-create-card {
+    height: 100%;
+}
+
+.mychat-admin-logs-card {
+    grid-column: 1 / -1;
+}
+
+.mychat-admin-kicker {
+    margin: 0;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: rgba(255, 248, 234, 0.8);
+}
+
+.mychat-admin-hero-copy strong,
 .mychat-admin-card-head strong,
 .mychat-admin-user-copy strong,
 .mychat-admin-log-head strong {
     display: block;
 }
 
-.mychat-admin-section-head span,
+.mychat-admin-hero-copy strong {
+    font-size: 22px;
+}
+
+.mychat-admin-hero-copy span,
 .mychat-admin-card-head span,
 .mychat-admin-user-copy span,
 .mychat-admin-log-head span,
@@ -1227,9 +1272,31 @@ body {
     font-size: 12px;
 }
 
-.mychat-admin-section-head span,
-.mychat-admin-section-head .mychat-admin-chip {
+.mychat-admin-hero-copy span,
+.mychat-admin-hero .mychat-admin-chip,
+.mychat-admin-note-list span {
     color: rgba(255, 248, 234, 0.92);
+}
+
+.mychat-admin-hero-side {
+    justify-items: end;
+}
+
+.mychat-admin-note-list {
+    grid-auto-flow: column;
+    grid-auto-columns: max-content;
+    justify-content: end;
+}
+
+.mychat-admin-note-list span {
+    min-height: 30px;
+    padding: 0 12px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.12);
+    display: inline-flex;
+    align-items: center;
+    font-size: 12px;
+    font-weight: 700;
 }
 
 .mychat-admin-chip {
@@ -1250,9 +1317,11 @@ body {
 .mychat-admin-log-item,
 .mychat-admin-password-output,
 .mychat-admin-empty {
-    padding: 16px;
-    border-radius: 20px;
-    background: var(--mychat-panel);
+    padding: 18px;
+    border-radius: 24px;
+    background: linear-gradient(180deg, var(--mychat-panel-opaque), var(--mychat-panel));
+    border: 1px solid var(--mychat-line);
+    box-shadow: 0 12px 28px rgba(46, 67, 79, 0.08);
 }
 
 .mychat-admin-card,
@@ -1267,7 +1336,16 @@ body {
 }
 
 .mychat-admin-search-form {
-    margin-top: 10px;
+    margin-top: 2px;
+}
+
+.mychat-admin-toolbar {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+}
+
+.mychat-admin-form-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 .mychat-admin-inline-form {
@@ -1278,6 +1356,10 @@ body {
     display: flex;
     flex-wrap: wrap;
     gap: 10px;
+}
+
+.mychat-admin-inline-actions.tight {
+    gap: 8px;
 }
 
 .mychat-admin-inline-actions .mychat-primary-btn,
@@ -1317,9 +1399,18 @@ body {
     overflow-wrap: anywhere;
 }
 
+.mychat-admin-password-output {
+    background: rgba(57, 169, 255, 0.08);
+    border-color: rgba(57, 169, 255, 0.16);
+}
+
 .mychat-admin-log-item p {
     color: var(--mychat-text);
     line-height: 1.7;
+}
+
+.mychat-admin-card .mychat-status {
+    padding: 0 2px;
 }
 
 .mychat-admin-empty {
@@ -1485,13 +1576,25 @@ body {
         width: min(96vw, 680px);
     }
 
-    .mychat-admin-section-head,
+    .mychat-admin-hero,
     .mychat-admin-card-head,
     .mychat-admin-user-head,
     .mychat-admin-log-head,
     .mychat-admin-pagination {
         align-items: flex-start;
         flex-direction: column;
+    }
+
+    .mychat-admin-grid,
+    .mychat-admin-toolbar,
+    .mychat-admin-form-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .mychat-admin-hero-side,
+    .mychat-admin-note-list {
+        justify-items: start;
+        justify-content: start;
     }
 
     .mychat-admin-inline-actions {

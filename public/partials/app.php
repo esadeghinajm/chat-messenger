@@ -216,67 +216,88 @@
                 </form>
 
                 <section class="mychat-admin-panel is-hidden" id="mychat-admin-panel" aria-label="پنل ادمین داخلی">
-                    <div class="mychat-admin-section-head">
-                        <div>
-                            <strong>پنل ادمین</strong>
-                            <span>این بخش فقط برای ebrahim و nazanin نمایش داده می‌شود.</span>
+                    <div class="mychat-admin-hero">
+                        <div class="mychat-admin-hero-copy">
+                            <p class="mychat-admin-kicker">داشبورد مدیریت</p>
+                            <strong>پنل ادمین داخلی</strong>
+                            <span>ساخت کاربر، ریست رمز، جستجو در اعضا و بررسی گزارش‌ها بدون خروج از فضای گفتگو.</span>
                         </div>
-                        <span class="mychat-admin-chip">مدیریت کاربران</span>
+                        <div class="mychat-admin-hero-side">
+                            <span class="mychat-admin-chip">فقط برای ebrahim و nazanin</span>
+                            <div class="mychat-admin-note-list">
+                                <span>کاربران</span>
+                                <span>رمزها</span>
+                                <span>گزارش‌ها</span>
+                            </div>
+                        </div>
                     </div>
 
-                    <form id="mychat-admin-create-form" class="mychat-form mychat-admin-card" novalidate>
-                        <div class="mychat-admin-card-head">
-                            <strong>ساخت کاربر جدید</strong>
-                            <span>نام کاربری و رمز اولیه را همین‌جا تعیین کن.</span>
-                        </div>
-                        <label class="mychat-field">
-                            <span>نام کاربری جدید</span>
-                            <input type="text" name="username" autocomplete="off" required>
-                        </label>
-                        <label class="mychat-field">
-                            <span>رمز اولیه</span>
-                            <input type="text" name="password" autocomplete="off" placeholder="اگر خالی بماند خودکار ساخته می‌شود">
-                        </label>
-                        <div class="mychat-admin-inline-actions">
-                            <button type="button" class="mychat-secondary-btn" id="mychat-admin-generate-create-password">تولید رمز تصادفی</button>
-                            <button type="button" class="mychat-secondary-btn" id="mychat-admin-copy-create-password">کپی رمز</button>
-                        </div>
-                        <button type="submit" class="mychat-primary-btn">ساخت کاربر</button>
-                        <p class="mychat-status mychat-account-status" id="mychat-admin-create-status" aria-live="polite"></p>
-                        <div class="mychat-admin-password-output is-hidden" id="mychat-admin-create-password-output">
-                            <strong>رمز آماده تحویل</strong>
-                            <span id="mychat-admin-create-password-value"></span>
-                        </div>
-                    </form>
-
-                    <div class="mychat-admin-card">
-                        <div class="mychat-admin-card-head">
-                            <strong>کاربران</strong>
-                            <span>فهرست کاربران را جستجو، صفحه‌بندی و مدیریت کن.</span>
-                        </div>
-                        <form id="mychat-admin-search-form" class="mychat-form mychat-admin-search-form" novalidate>
-                            <label class="mychat-field">
-                                <span>جستجو در کاربران</span>
-                                <input type="search" id="mychat-admin-search-input" name="search" placeholder="مثلا ali یا sara">
-                            </label>
-                            <div class="mychat-admin-inline-actions">
-                                <button type="submit" class="mychat-secondary-btn">جستجو</button>
-                                <button type="button" class="mychat-secondary-btn" id="mychat-admin-clear-search">پاک‌کردن</button>
+                    <div class="mychat-admin-grid">
+                        <form id="mychat-admin-create-form" class="mychat-form mychat-admin-card mychat-admin-create-card" novalidate>
+                            <div class="mychat-admin-card-head">
+                                <div>
+                                    <strong>ساخت کاربر جدید</strong>
+                                    <span>نام کاربری و رمز اولیه را سریع بساز و تحویل بده.</span>
+                                </div>
+                                <span class="mychat-admin-chip">ایجاد فوری</span>
+                            </div>
+                            <div class="mychat-admin-form-grid">
+                                <label class="mychat-field">
+                                    <span>نام کاربری جدید</span>
+                                    <input type="text" name="username" autocomplete="off" required>
+                                </label>
+                                <label class="mychat-field">
+                                    <span>رمز اولیه</span>
+                                    <input type="text" name="password" autocomplete="off" placeholder="اگر خالی بماند خودکار ساخته می‌شود">
+                                </label>
+                            </div>
+                            <div class="mychat-admin-inline-actions tight">
+                                <button type="button" class="mychat-secondary-btn" id="mychat-admin-generate-create-password">تولید رمز تصادفی</button>
+                                <button type="button" class="mychat-secondary-btn" id="mychat-admin-copy-create-password">کپی رمز</button>
+                            </div>
+                            <button type="submit" class="mychat-primary-btn">ساخت کاربر</button>
+                            <p class="mychat-status mychat-account-status" id="mychat-admin-create-status" aria-live="polite"></p>
+                            <div class="mychat-admin-password-output is-hidden" id="mychat-admin-create-password-output">
+                                <strong>رمز آماده تحویل</strong>
+                                <span id="mychat-admin-create-password-value"></span>
                             </div>
                         </form>
-                        <p class="mychat-status mychat-account-status" id="mychat-admin-users-status" aria-live="polite"></p>
-                        <div class="mychat-admin-user-list" id="mychat-admin-user-list"></div>
-                        <div class="mychat-admin-pagination" id="mychat-admin-users-pagination"></div>
-                    </div>
 
-                    <div class="mychat-admin-card">
-                        <div class="mychat-admin-card-head">
-                            <strong>گزارش اقدامات</strong>
-                            <span>ثبت عملیات ساخت، ویرایش، ریست رمز و حذف کاربران.</span>
+                        <div class="mychat-admin-card mychat-admin-users-card">
+                            <div class="mychat-admin-card-head">
+                                <div>
+                                    <strong>فهرست کاربران</strong>
+                                    <span>جستجو، صفحه‌بندی، ویرایش نام کاربری و مدیریت دسترسی‌ها.</span>
+                                </div>
+                                <span class="mychat-admin-chip">مدیریت کاربران</span>
+                            </div>
+                            <form id="mychat-admin-search-form" class="mychat-form mychat-admin-search-form mychat-admin-toolbar" novalidate>
+                                <label class="mychat-field">
+                                    <span>جستجو در کاربران</span>
+                                    <input type="search" id="mychat-admin-search-input" name="search" placeholder="مثلا ali یا sara">
+                                </label>
+                                <div class="mychat-admin-inline-actions tight">
+                                    <button type="submit" class="mychat-secondary-btn">جستجو</button>
+                                    <button type="button" class="mychat-secondary-btn" id="mychat-admin-clear-search">پاک‌کردن</button>
+                                </div>
+                            </form>
+                            <p class="mychat-status mychat-account-status" id="mychat-admin-users-status" aria-live="polite"></p>
+                            <div class="mychat-admin-user-list" id="mychat-admin-user-list"></div>
+                            <div class="mychat-admin-pagination" id="mychat-admin-users-pagination"></div>
                         </div>
-                        <p class="mychat-status mychat-account-status" id="mychat-admin-logs-status" aria-live="polite"></p>
-                        <div class="mychat-admin-log-list" id="mychat-admin-log-list"></div>
-                        <div class="mychat-admin-pagination" id="mychat-admin-logs-pagination"></div>
+
+                        <div class="mychat-admin-card mychat-admin-logs-card">
+                            <div class="mychat-admin-card-head">
+                                <div>
+                                    <strong>گزارش اقدامات</strong>
+                                    <span>ثبت عملیات ساخت، ویرایش، ریست رمز و حذف کاربران برای پیگیری دقیق.</span>
+                                </div>
+                                <span class="mychat-admin-chip">ردیابی تغییرات</span>
+                            </div>
+                            <p class="mychat-status mychat-account-status" id="mychat-admin-logs-status" aria-live="polite"></p>
+                            <div class="mychat-admin-log-list" id="mychat-admin-log-list"></div>
+                            <div class="mychat-admin-pagination" id="mychat-admin-logs-pagination"></div>
+                        </div>
                     </div>
                 </section>
             </div>

@@ -50,6 +50,7 @@
     ];
 
     const chatAdminUsernames = ["ebrahim", "nazanin"];
+    const appTimeZone = "Asia/Tehran";
 
     function createAdminState() {
         return {
@@ -748,23 +749,42 @@
         return node.innerHTML;
     }
 
-    function formatTime(dateValue) {
-        const date = new Date(String(dateValue).replace(" ", "T"));
+    function parseServerDate(dateValue) {
+        const rawValue = String(dateValue || "").trim();
 
-        if (Number.isNaN(date.getTime())) {
+        if (!rawValue) {
+            return null;
+        }
+
+        const normalizedValue = rawValue.includes("T") ? rawValue : rawValue.replace(" ", "T");
+        const looksLikeNaiveMysqlDate = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/.test(normalizedValue);
+        const parsedDate = new Date(looksLikeNaiveMysqlDate ? `${normalizedValue}Z` : normalizedValue);
+
+        if (Number.isNaN(parsedDate.getTime())) {
+            return null;
+        }
+
+        return parsedDate;
+    }
+
+    function formatTime(dateValue) {
+        const date = parseServerDate(dateValue);
+
+        if (!date) {
             return "";
         }
 
         return new Intl.DateTimeFormat("fa-IR", {
             hour: "2-digit",
             minute: "2-digit",
+            timeZone: appTimeZone,
         }).format(date);
     }
 
     function formatExactTime(dateValue) {
-        const date = new Date(String(dateValue).replace(" ", "T"));
+        const date = parseServerDate(dateValue);
 
-        if (Number.isNaN(date.getTime())) {
+        if (!date) {
             return "";
         }
 
@@ -774,6 +794,7 @@
             day: "2-digit",
             hour: "2-digit",
             minute: "2-digit",
+            timeZone: appTimeZone,
         }).format(date);
     }
 
@@ -1162,13 +1183,10 @@
         return `
             <button type="button" class="mychat-receipt-trigger" data-receipt-trigger="${messageId}" title="${escapeHtml(statusLabel)}" aria-label="نمایش فهرست افرادی که پیام را دیده‌اند">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M12 5h7"></path>
-                    <path d="M12 12h7"></path>
-                    <path d="M12 19h7"></path>
-                    <path d="M5 6h.01"></path>
-                    <path d="M5 12h.01"></path>
-                    <path d="M5 18h.01"></path>
+                    <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z"></path>
+                    <circle cx="12" cy="12" r="2.8"></circle>
                 </svg>
+                <span class="mychat-receipt-trigger-label">سین‌ها</span>
             </button>
         `;
     }
@@ -1185,17 +1203,22 @@
             id: Number(messageId),
         };
 
-        const tools = messageItem.querySelector(".mychat-message-tools");
-        if (tools) {
-            const existingStatus = tools.querySelector(".mychat-read-status");
+        const meta = messageItem.querySelector(".mychat-message-meta");
+        if (meta) {
+            const existingStatus = meta.querySelector(".mychat-read-status");
             const statusMarkup = createReceiptStatusMarkup(receipt, true);
+            const timeNode = meta.querySelector(".mychat-time");
 
             if (existingStatus) {
                 existingStatus.remove();
             }
 
             if (statusMarkup) {
-                tools.insertAdjacentHTML("beforeend", statusMarkup);
+                if (timeNode) {
+                    timeNode.insertAdjacentHTML("afterend", statusMarkup);
+                } else {
+                    meta.insertAdjacentHTML("afterbegin", statusMarkup);
+                }
             }
         }
     }
@@ -1555,15 +1578,15 @@
             item.innerHTML = `
                 <div class="mychat-message-head">
                     <span class="mychat-author" style="--mychat-author-color: ${authorColor}">${escapeHtml(isMine ? "شما" : message.username || `کاربر ${message.user_id}`)}</span>
-                    <div class="mychat-message-tools">
-                        ${createReceiptViewerTriggerMarkup(message, isMine)}
-                        <time class="mychat-time">${escapeHtml(formatTime(message.created_at))}</time>
-                        ${createReceiptStatusMarkup(message, isMine)}
-                    </div>
                 </div>
                 ${createReplyMarkup(message)}
                 ${createMediaMarkup(message)}
                 ${message.message ? `<p class="mychat-text">${escapeHtml(message.message)}</p>` : ""}
+                <div class="mychat-message-meta ${isMine ? "is-sent" : "is-received"}">
+                    <time class="mychat-time">${escapeHtml(formatTime(message.created_at))}</time>
+                    ${createReceiptStatusMarkup(message, isMine)}
+                    ${createReceiptViewerTriggerMarkup(message, isMine)}
+                </div>
             `;
 
             fragment.appendChild(item);
@@ -2053,11 +2076,6 @@
         }
 
         const messageItem = event.target.closest(".mychat-message");
-
-        if (isTouchLikeInterface()) {
-            toggleReceiptSelection(messageItem);
-            return;
-        }
 
         if (!messageItem) {
             clearReceiptSelection();

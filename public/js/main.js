@@ -87,6 +87,7 @@
         username: localStorage.getItem(storageKeys.username) || "",
         themePreference: localStorage.getItem(storageKeys.themePreference) || "light",
         replyTarget: null,
+        editTarget: null,
         lastId: 0,
         oldestId: 0,
         hasOlderMessages: false,
@@ -130,7 +131,9 @@
         composer: document.getElementById("mychat-composer"),
         messageInput: document.getElementById("mychat-message-input"),
         attachmentInput: document.getElementById("mychat-attachment"),
+        fileButton: root.querySelector('.mychat-file-btn'),
         replyPreview: document.getElementById("mychat-reply-preview"),
+        editPreview: document.getElementById("mychat-edit-preview"),
         filePreview: document.getElementById("mychat-file-preview"),
         historyLoader: document.getElementById("mychat-history-loader"),
         mediaViewer: document.getElementById("mychat-media-viewer"),
@@ -1122,6 +1125,14 @@
         return "پیام";
     }
 
+    function isMessageEditable(message, isMine) {
+        if (!isMine) {
+            return false;
+        }
+
+        return String(message.message || "").trim() !== "" || Boolean(message.file_url);
+    }
+
     function createReplyMarkup(message) {
         if (!message.reply_to_id) {
             return "";
@@ -1133,6 +1144,14 @@
                 <span>${escapeHtml(getReplySummary(message))}</span>
             </div>
         `;
+    }
+
+    function createEditedBadgeMarkup(message) {
+        if (!message?.edited_at) {
+            return "";
+        }
+
+        return '<span class="mychat-edited-badge" aria-label="پیام ویرایش شده است">ویرایش شد</span>';
     }
 
     function getReceiptSummaryText(message) {
@@ -1191,6 +1210,24 @@
         `;
     }
 
+    function createMessageEditTriggerMarkup(message, isMine) {
+        if (!isMessageEditable(message, isMine)) {
+            return "";
+        }
+
+        const messageId = Number(message.id || 0);
+
+        return `
+            <button type="button" class="mychat-message-edit-trigger" data-message-edit="${messageId}" title="ویرایش پیام" aria-label="ویرایش پیام">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M12 20h9"></path>
+                    <path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4 12.5-12.5Z"></path>
+                </svg>
+                <span class="mychat-message-edit-trigger-label">ویرایش</span>
+            </button>
+        `;
+    }
+
     function updateMessageReceipt(messageId, receipt) {
         const messageItem = elements.messages.querySelector(`[data-id="${String(messageId)}"]`);
 
@@ -1223,6 +1260,53 @@
         }
     }
 
+    function updateRenderedMessageContent(messageId, nextText, editedAt) {
+        const messageItem = elements.messages.querySelector(`[data-id="${String(messageId)}"]`);
+
+        if (!messageItem || !messageItem.classList.contains("is-sent")) {
+            return;
+        }
+
+        const normalizedText = String(nextText || "");
+        let textNode = messageItem.querySelector(".mychat-text");
+        const meta = messageItem.querySelector(".mychat-message-meta");
+
+        if (normalizedText) {
+            if (!textNode) {
+                textNode = document.createElement("p");
+                textNode.className = "mychat-text";
+                if (meta) {
+                    messageItem.insertBefore(textNode, meta);
+                } else {
+                    messageItem.appendChild(textNode);
+                }
+            }
+
+            textNode.textContent = normalizedText;
+            messageItem.dataset.summary = normalizedText.slice(0, 90);
+        } else if (textNode) {
+            textNode.remove();
+        }
+
+        messageItem.dataset.editedAt = editedAt || "";
+
+        if (meta) {
+            const existingEditedBadge = meta.querySelector(".mychat-edited-badge");
+
+            if (existingEditedBadge) {
+                existingEditedBadge.remove();
+            }
+
+            const editedBadgeMarkup = createEditedBadgeMarkup({ edited_at: editedAt });
+
+            if (editedBadgeMarkup) {
+                meta.insertAdjacentHTML("afterbegin", editedBadgeMarkup);
+            }
+        }
+
+        applyMessageGrouping();
+    }
+
     function applyReceipts(receipts) {
         if (!receipts || typeof receipts !== "object") {
             return;
@@ -1242,6 +1326,72 @@
         elements.receiptViewer.setAttribute("aria-hidden", "true");
         elements.receiptViewerTitle.textContent = "جزئیات سین";
         elements.receiptViewerBody.innerHTML = "";
+    }
+
+    function isEditingMessage() {
+        return Boolean(state.editTarget && state.editTarget.id);
+    }
+
+    function syncComposerMode() {
+        const isEditing = isEditingMessage();
+
+        if (elements.attachmentInput) {
+            elements.attachmentInput.disabled = isEditing;
+        }
+
+        if (elements.fileButton) {
+            elements.fileButton.classList.toggle("is-disabled", isEditing);
+            elements.fileButton.setAttribute("aria-disabled", isEditing ? "true" : "false");
+        }
+
+        if (elements.messageInput) {
+            elements.messageInput.placeholder = isEditing ? "متن ویرایش‌شده را بنویسید" : "پیام خود رو بنویسید";
+        }
+    }
+
+    function clearEditTarget() {
+        state.editTarget = null;
+
+        if (elements.editPreview) {
+            elements.editPreview.classList.add("is-hidden");
+            elements.editPreview.innerHTML = "";
+        }
+
+        syncComposerMode();
+    }
+
+    function setEditTarget(editTarget) {
+        if (!editTarget) {
+            clearEditTarget();
+            return;
+        }
+
+        clearReplyTarget();
+        elements.attachmentInput.value = "";
+        renderAttachmentPreview(null);
+        state.editTarget = editTarget;
+
+        if (elements.editPreview) {
+            elements.editPreview.innerHTML = `
+                <div class="mychat-edit-preview-copy">
+                    <strong>ویرایش پیام</strong>
+                    <span>${escapeHtml(editTarget.summary || "پیام")}</span>
+                </div>
+                <button type="button" class="mychat-icon-btn mychat-edit-cancel" aria-label="لغو ویرایش">×</button>
+            `;
+            elements.editPreview.classList.remove("is-hidden");
+            elements.editPreview.querySelector("button").addEventListener("click", () => {
+                clearEditTarget();
+                elements.messageInput.value = "";
+                resizeComposer();
+            }, { once: true });
+        }
+
+        elements.messageInput.value = editTarget.message || "";
+        resizeComposer();
+        syncComposerMode();
+        elements.messageInput.focus();
+        elements.messageInput.setSelectionRange(elements.messageInput.value.length, elements.messageInput.value.length);
     }
 
     function clearReceiptSelection() {
@@ -1456,6 +1606,7 @@
     }
 
     function setReplyTarget(replyTarget) {
+        clearEditTarget();
         state.replyTarget = replyTarget;
 
         if (!elements.replyPreview || !replyTarget) {
@@ -1477,6 +1628,36 @@
         const loaderMarkup = elements.historyLoader ? elements.historyLoader.outerHTML : '<div class="mychat-history-loader is-hidden" id="mychat-history-loader">در حال بارگذاری پیام‌های قبلی...</div>';
         elements.messages.innerHTML = `${loaderMarkup}<div class="mychat-empty">برای این گفتگو هنوز پیامی ثبت نشده است.</div>`;
         elements.historyLoader = document.getElementById("mychat-history-loader");
+    }
+
+    function applyMessageGrouping() {
+        const messageItems = Array.from(elements.messages.querySelectorAll(".mychat-message"));
+        let previousMessageItem = null;
+
+        messageItems.forEach((messageItem) => {
+            const isSent = messageItem.classList.contains("is-sent");
+            let hideAuthor = state.activeConversation.type !== "global" || isSent;
+            let grouped = false;
+
+            if (!hideAuthor && previousMessageItem) {
+                const sameSender = previousMessageItem.classList.contains("is-received")
+                    && previousMessageItem.dataset.userId === messageItem.dataset.userId;
+                const previousDate = parseServerDate(previousMessageItem.dataset.createdAt);
+                const currentDate = parseServerDate(messageItem.dataset.createdAt);
+                const closeInTime = previousDate && currentDate
+                    ? currentDate.getTime() - previousDate.getTime() <= (5 * 60 * 1000)
+                    : false;
+
+                if (sameSender && closeInTime) {
+                    hideAuthor = true;
+                    grouped = true;
+                }
+            }
+
+            messageItem.classList.toggle("is-author-hidden", hideAuthor);
+            messageItem.classList.toggle("is-grouped", grouped);
+            previousMessageItem = messageItem;
+        });
     }
 
     function setHistoryLoaderVisible(visible) {
@@ -1574,6 +1755,8 @@
             item.dataset.username = isMine ? "شما" : String(message.username || `کاربر ${message.user_id}`);
             item.dataset.summary = getMessageSummary(message);
             item.dataset.userId = String(message.user_id || 0);
+            item.dataset.createdAt = String(message.created_at || "");
+            item.dataset.editedAt = String(message.edited_at || "");
 
             item.innerHTML = `
                 <div class="mychat-message-head">
@@ -1583,7 +1766,9 @@
                 ${createMediaMarkup(message)}
                 ${message.message ? `<p class="mychat-text">${escapeHtml(message.message)}</p>` : ""}
                 <div class="mychat-message-meta ${isMine ? "is-sent" : "is-received"}">
+                    ${createEditedBadgeMarkup(message)}
                     <time class="mychat-time">${escapeHtml(formatTime(message.created_at))}</time>
+                    ${createMessageEditTriggerMarkup(message, isMine)}
                     ${createReceiptStatusMarkup(message, isMine)}
                     ${createReceiptViewerTriggerMarkup(message, isMine)}
                 </div>
@@ -1608,6 +1793,7 @@
 
         updateHistoryState(messages, replace, prepend, hasMore);
         applyReceipts(Object.fromEntries(messages.filter((message) => Number(message.user_id) === state.userId).map((message) => [String(message.id), message])));
+        applyMessageGrouping();
 
         if (!prepend) {
             scrollToBottom(replace || messages.length > 0);
@@ -1776,6 +1962,7 @@
         state.seenMarker = "";
         state.messageReceipts = {};
         clearReplyTarget();
+        clearEditTarget();
 
         if (type === "direct") {
             const selectedUser = state.users.find((user) => Number(user.id) === Number(recipientId));
@@ -1862,6 +2049,7 @@
     function resetComposer() {
         elements.composer.reset();
         clearReplyTarget();
+        clearEditTarget();
         state.uploadProgress = 0;
         elements.filePreview.classList.add("is-hidden");
         elements.filePreview.innerHTML = "";
@@ -2060,6 +2248,23 @@
 
         if (receiptTrigger) {
             openReceiptViewer(Number(receiptTrigger.dataset.receiptTrigger || 0));
+            return;
+        }
+
+        const editTrigger = event.target.closest("[data-message-edit]");
+
+        if (editTrigger) {
+            const messageItem = editTrigger.closest(".mychat-message.is-sent");
+
+            if (!messageItem) {
+                return;
+            }
+
+            setEditTarget({
+                id: Number(editTrigger.dataset.messageEdit || 0),
+                message: messageItem.querySelector(".mychat-text")?.textContent || "",
+                summary: messageItem.dataset.summary || "پیام",
+            });
             return;
         }
 
@@ -2502,9 +2707,41 @@
         const submitButton = elements.composer.querySelector("button[type='submit']");
         const message = elements.messageInput.value.trim();
         const attachment = elements.attachmentInput.files[0];
+        const isEditing = isEditingMessage();
 
-        if (!message && !attachment) {
+        if (!isEditing && !message && !attachment) {
             elements.headerSubtitle.textContent = settings.strings.emptyMessage;
+            return;
+        }
+
+        if (isEditing) {
+            submitButton.disabled = true;
+            elements.headerSubtitle.textContent = "در حال ویرایش...";
+
+            try {
+                const data = await request("messages/update", {
+                    method: "POST",
+                    headers: { ...getHeaders({ "Content-Type": "application/json" }) },
+                    body: JSON.stringify({
+                        user_id: state.userId,
+                        room_type: state.activeConversation.type,
+                        recipient_id: state.activeConversation.recipientId,
+                        message_id: state.editTarget.id,
+                        message,
+                    }),
+                });
+
+                updateRenderedMessageContent(state.editTarget.id, data.text ?? message, data.edited_at || "");
+                clearEditTarget();
+                elements.messageInput.value = "";
+                resizeComposer();
+                updateConversationHeader();
+            } catch (error) {
+                elements.headerSubtitle.textContent = error.message || settings.strings.networkError;
+            } finally {
+                submitButton.disabled = false;
+            }
+
             return;
         }
 

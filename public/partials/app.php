@@ -131,6 +131,8 @@
                     <div class="mychat-input-wrap">
                         <!-- Active reply target preview; hidden until a message is selected for reply. -->
                         <div id="mychat-reply-preview" class="mychat-reply-preview is-hidden"></div>
+                        <!-- Active edit target preview; hidden until one of your messages enters edit mode. -->
+                        <div id="mychat-edit-preview" class="mychat-reply-preview mychat-edit-preview is-hidden"></div>
                         <!-- Selected attachment preview; hidden until a file is chosen. -->
                         <div id="mychat-file-preview" class="mychat-file-preview is-hidden"></div>
                         <textarea id="mychat-message-input" name="message" rows="1" placeholder="پیام خود رو بنویسید" enterkeyhint="enter"></textarea>

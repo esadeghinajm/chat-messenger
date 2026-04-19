@@ -29,12 +29,14 @@ function mychat_install() {
         message longtext NULL,
         file_url text NULL,
         file_type varchar(40) NOT NULL DEFAULT 'text',
+        edited_at datetime DEFAULT NULL,
         created_at datetime DEFAULT CURRENT_TIMESTAMP,
         PRIMARY KEY (id),
         KEY user_id (user_id),
         KEY room_type (room_type),
         KEY recipient_id (recipient_id),
         KEY reply_to_id (reply_to_id),
+        KEY edited_at (edited_at),
         KEY created_at (created_at)
     ) {$charset};";
 

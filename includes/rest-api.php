@@ -20,6 +20,12 @@ add_action('rest_api_init', function () {
         'permission_callback' => '__return_true'
     ]);
 
+    register_rest_route('chat/v1', '/messages/update', [
+        'methods'  => 'POST',
+        'callback' => 'mychat_api_update_message',
+        'permission_callback' => '__return_true'
+    ]);
+
     register_rest_route('chat/v1', '/contacts', [
         'methods'  => 'GET',
         'callback' => 'mychat_api_get_contacts',

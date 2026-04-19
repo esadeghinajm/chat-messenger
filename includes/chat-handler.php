@@ -530,15 +530,96 @@ function mychat_api_send_message(WP_REST_Request $request) {
             'message' => $message,
             'file_url' => $file_url,
             'file_type' => $file_type,
+            'edited_at' => null,
             'created_at' => current_time('mysql'),
         ),
-        array('%d', '%s', '%d', '%d', '%s', '%s', '%s', '%s')
+        array('%d', '%s', '%d', '%d', '%s', '%s', '%s', '%s', '%s')
     );
 
     return new WP_REST_Response(array(
         'status' => 'success',
         'message' => 'Message stored',
         'last_id' => (int) $wpdb->insert_id,
+    ), 200);
+}
+
+function mychat_api_update_message(WP_REST_Request $request) {
+    global $wpdb;
+
+    $user = mychat_get_authenticated_user($request);
+
+    if (is_wp_error($user)) {
+        return $user;
+    }
+
+    $room_context = mychat_get_room_context($request, $user);
+
+    if (is_wp_error($room_context)) {
+        return $room_context;
+    }
+
+    $message_id = absint($request->get_param('message_id'));
+    $message = wp_unslash($request->get_param('message'));
+    $message = trim(wp_kses($message, array()));
+    $message = preg_replace("/\r\n?|\n/", "\n", $message);
+    $sql_parts = mychat_get_messages_sql_parts($room_context, (int) $user->id);
+    $messages_table = $wpdb->prefix . 'chat_messages';
+
+    if ($message_id <= 0) {
+        return new WP_REST_Response(array(
+            'status' => 'error',
+            'message' => 'پیام برای ویرایش نامعتبر است.',
+        ), 400);
+    }
+
+    $existing_message = $wpdb->get_row(
+        $wpdb->prepare(
+            "SELECT m.id, m.message, m.file_url
+            FROM {$messages_table} m
+            WHERE {$sql_parts['where']}
+                AND m.id = %d
+                AND m.user_id = %d
+            LIMIT 1",
+            $message_id,
+            (int) $user->id
+        ),
+        ARRAY_A
+    );
+
+    if (!$existing_message) {
+        return new WP_REST_Response(array(
+            'status' => 'error',
+            'message' => 'فقط پیام‌های خودت در همین گفتگو قابل ویرایش هستند.',
+        ), 404);
+    }
+
+    if ($message === '' && empty($existing_message['file_url'])) {
+        return new WP_REST_Response(array(
+            'status' => 'error',
+            'message' => 'پیام نمی‌تواند خالی باشد.',
+        ), 400);
+    }
+
+    $wpdb->update(
+        $messages_table,
+        array(
+            'message' => $message,
+            'edited_at' => current_time('mysql'),
+        ),
+        array(
+            'id' => $message_id,
+            'user_id' => (int) $user->id,
+        ),
+        array('%s', '%s'),
+        array('%d', '%d')
+    );
+
+    return new WP_REST_Response(array(
+        'status' => 'success',
+        'message' => 'پیام با موفقیت ویرایش شد.',
+        'message_id' => $message_id,
+        'edited_at' => current_time('mysql'),
+        'text' => $message,
     ), 200);
 }
 
@@ -596,7 +677,7 @@ function mychat_api_get_messages(WP_REST_Request $request) {
 
     if ($before_id > 0) {
         $query = "SELECT * FROM (
-            SELECT m.id, m.user_id, m.room_type, m.recipient_id, m.reply_to_id, u.username, m.message, m.file_url, m.file_type, m.created_at,
+            SELECT m.id, m.user_id, m.room_type, m.recipient_id, m.reply_to_id, u.username, m.message, m.file_url, m.file_type, m.edited_at, m.created_at,
                 ru.username AS reply_username, rm.message AS reply_message, rm.file_url AS reply_file_url, rm.file_type AS reply_file_type
             FROM {$messages_table} m
             LEFT JOIN {$users_table} u ON u.id = m.user_id
@@ -607,7 +688,7 @@ function mychat_api_get_messages(WP_REST_Request $request) {
             LIMIT {$limit}
         ) previous_messages ORDER BY id ASC";
     } elseif ($last_id > 0) {
-        $query = "SELECT m.id, m.user_id, m.room_type, m.recipient_id, m.reply_to_id, u.username, m.message, m.file_url, m.file_type, m.created_at,
+        $query = "SELECT m.id, m.user_id, m.room_type, m.recipient_id, m.reply_to_id, u.username, m.message, m.file_url, m.file_type, m.edited_at, m.created_at,
             ru.username AS reply_username, rm.message AS reply_message, rm.file_url AS reply_file_url, rm.file_type AS reply_file_type
             FROM {$messages_table} m
             LEFT JOIN {$users_table} u ON u.id = m.user_id
@@ -618,7 +699,7 @@ function mychat_api_get_messages(WP_REST_Request $request) {
             LIMIT {$limit}";
     } else {
         $query = "SELECT * FROM (
-            SELECT m.id, m.user_id, m.room_type, m.recipient_id, m.reply_to_id, u.username, m.message, m.file_url, m.file_type, m.created_at,
+            SELECT m.id, m.user_id, m.room_type, m.recipient_id, m.reply_to_id, u.username, m.message, m.file_url, m.file_type, m.edited_at, m.created_at,
                 ru.username AS reply_username, rm.message AS reply_message, rm.file_url AS reply_file_url, rm.file_type AS reply_file_type
             FROM {$messages_table} m
             LEFT JOIN {$users_table} u ON u.id = m.user_id

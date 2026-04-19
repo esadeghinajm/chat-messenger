@@ -577,6 +577,10 @@ body {
     display: none;
 }
 
+.mychat-message.is-receipt-selected {
+    box-shadow: 0 0 0 2px rgba(57, 169, 255, 0.18), 0 8px 18px rgba(20, 49, 70, 0.08);
+}
+
 .mychat-message.is-author-hidden .mychat-message-head {
     display: none;
 }
@@ -1184,10 +1188,18 @@ body {
     place-items: center;
 }
 
-.mychat-account-viewer {
+.mychat-message-actions-viewer {
     position: fixed;
     inset: 0;
     z-index: 32;
+    display: grid;
+    place-items: end center;
+}
+
+.mychat-account-viewer {
+    position: fixed;
+    inset: 0;
+    z-index: 33;
     display: grid;
     place-items: center;
 }
@@ -1197,6 +1209,10 @@ body {
 }
 
 .mychat-receipt-viewer.is-hidden {
+    display: none;
+}
+
+.mychat-message-actions-viewer.is-hidden {
     display: none;
 }
 
@@ -1251,6 +1267,76 @@ body {
     overflow: hidden;
     background: var(--mychat-surface);
     box-shadow: var(--mychat-shadow);
+}
+
+.mychat-message-actions-dialog {
+    position: relative;
+    z-index: 1;
+    width: min(96vw, 420px);
+    max-width: calc(100vw - 18px);
+    padding: 0 0 12px;
+}
+
+.mychat-message-actions-sheet {
+    display: grid;
+    gap: 10px;
+    padding: 10px;
+    border-radius: 24px 24px 16px 16px;
+    background: var(--mychat-surface);
+    box-shadow: var(--mychat-shadow);
+}
+
+.mychat-message-actions-head {
+    display: grid;
+    gap: 3px;
+    padding: 8px 10px 4px;
+}
+
+.mychat-message-actions-head strong {
+    font-size: 15px;
+}
+
+.mychat-message-actions-head span {
+    font-size: 12px;
+    color: var(--mychat-muted);
+    line-height: 1.4;
+}
+
+.mychat-message-actions-list {
+    display: grid;
+    gap: 8px;
+}
+
+.mychat-message-action-btn {
+    appearance: none;
+    width: 100%;
+    border: 0;
+    padding: 14px 16px;
+    border-radius: 18px;
+    background: var(--mychat-panel);
+    color: var(--mychat-text);
+    text-align: right;
+    display: grid;
+    gap: 4px;
+    cursor: pointer;
+    transition: transform 0.18s ease, background 0.18s ease;
+}
+
+.mychat-message-action-btn strong {
+    font-size: 14px;
+}
+
+.mychat-message-action-btn span {
+    font-size: 12px;
+    color: var(--mychat-muted);
+    line-height: 1.45;
+}
+
+.mychat-message-action-btn:hover,
+.mychat-message-action-btn:focus-visible {
+    background: var(--mychat-soft-bg);
+    transform: translateY(-1px);
+    outline: none;
 }
 
 .mychat-media-viewer-head {

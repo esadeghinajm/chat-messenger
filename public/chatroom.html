@@ -77,69 +77,159 @@
                         </svg>
                     </button>
                 </div>
-                <div class="mychat-room-list" id="mychat-room-list"></div>
+                                <div class="mychat-room-list" id="mychat-room-list">
+                                    <!-- Telegram-style chat list item example (to be rendered dynamically) -->
+                                    <button class="mychat-room-item is-active">
+                                        <span class="mychat-room-avatar" style="background:#8e44ec;">س</span>
+                                        <span class="mychat-room-copy">
+                                            <strong>Saved Messages</strong>
+                                            <small><span style="color:#888;">📎</span> Video</small>
+                                        </span>
+                                        <span class="mychat-room-meta">
+                                            <span class="mychat-room-time">07 Jan</span>
+                                            <span class="mychat-room-badge">1</span>
+                                        </span>
+                                    </button>
+                                    <button class="mychat-room-item">
+                                        <span class="mychat-room-avatar" style="background:#c62828;">پ</span>
+                                        <span class="mychat-room-copy">
+                                            <strong>Proxy MTProto</strong>
+                                            <small>Server: 31.220.72.60 Port: 443 Secret: ...</small>
+                                        </span>
+                                        <span class="mychat-room-meta">
+                                            <span class="mychat-room-time">15:00</span>
+                                            <span class="mychat-room-badge">258</span>
+                                        </span>
+                                    </button>
+                                    <!-- ...more items will be rendered by JS... -->
+                                </div>
             </aside>
 
             <button type="button" class="mychat-sidebar-overlay" id="mychat-sidebar-overlay" aria-label="بستن منوی گفتگوها"></button>
 
             <div class="mychat-main">
-                <header class="mychat-header">
-                    <div class="mychat-header-side">
-                        <button type="button" class="mychat-icon-btn" id="mychat-sidebar-toggle" aria-label="نمایش گفتگوها">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
-                                <path d="M4 7h16"></path>
-                                <path d="M4 12h16"></path>
-                                <path d="M4 17h16"></path>
-                            </svg>
-                        </button>
+                                <!-- Telegram-style chat header -->
+                                <header class="mychat-header telegram-chat-header">
+                                    <div class="telegram-chat-header-main">
+                                        <button type="button" class="mychat-icon-btn" id="mychat-sidebar-toggle" aria-label="نمایش گفتگوها">
+                                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+                                                <path d="M4 7h16"></path>
+                                                <path d="M4 12h16"></path>
+                                                <path d="M4 17h16"></path>
+                                            </svg>
+                                        </button>
+                                        <span class="telegram-chat-header-avatar" style="background:#39a9ff;">آ</span>
+                                        <div class="telegram-chat-header-meta">
+                                            <strong>اینترنت آزاد</strong>
+                                            <span>2,435,001 subscribers</span>
+                                        </div>
+                                    </div>
+                                    <div class="telegram-chat-header-actions">
+                                        <button type="button" class="mychat-icon-btn" id="mychat-account-btn" aria-label="تنظیمات حساب">
+                                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                                <circle cx="12" cy="8" r="4"></circle>
+                                                <path d="M5 20a7 7 0 0 1 14 0"></path>
+                                            </svg>
+                                        </button>
+                                        <button type="button" class="mychat-icon-btn" id="mychat-theme-toggle" aria-label="تغییر تم">
+                                            <svg class="mychat-theme-icon mychat-theme-icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                                <circle cx="12" cy="12" r="4"></circle>
+                                                <path d="M12 2v2"></path>
+                                                <path d="M12 20v2"></path>
+                                                <path d="m4.93 4.93 1.41 1.41"></path>
+                                                <path d="m17.66 17.66 1.41 1.41"></path>
+                                                <path d="M2 12h2"></path>
+                                                <path d="M20 12h2"></path>
+                                                <path d="m6.34 17.66-1.41 1.41"></path>
+                                                <path d="m19.07 4.93-1.41 1.41"></path>
+                                            </svg>
+                                            <svg class="mychat-theme-icon mychat-theme-icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                                <path d="M21 12.79A9 9 0 1 1 11.21 3c0 3.03 1.2 5.93 3.34 8.07A11.4 11.4 0 0 0 21 12.79Z"></path>
+                                            </svg>
+                                        </button>
+                                        <button type="button" class="mychat-icon-btn" id="mychat-logout-btn" aria-label="خروج">
+                                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                                <path d="M15 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h9"></path>
+                                                <path d="M10 12h10"></path>
+                                                <path d="M17 7l5 5-5 5"></path>
+                                            </svg>
+                                        </button>
+                                    </div>
+                                </header>
 
-                        <div class="mychat-header-meta">
-                            <div class="mychat-avatar" id="mychat-avatar-letter">G</div>
-                            <div>
-                                <strong id="mychat-header-title">دورهمی</strong>
-                                <span id="mychat-header-subtitle">اتصال برقرار است</span>
-                            </div>
-                        </div>
-                    </div>
+                                <!-- Telegram-style pinned message -->
+                                <div class="telegram-pinned-message">
+                                    <span class="telegram-pinned-label">Pinned message #2</span>
+                                    <div class="telegram-pinned-content">
+                                        <span class="telegram-pinned-title">اینترنت آزاد</span>
+                                        <span class="telegram-pinned-text">دوستان، اینترنت آزاد جز تلگرام (همین چنل) هیچ جا فعال نیست...</span>
+                                    </div>
+                                </div>
 
-                    <div class="mychat-header-actions">
-                        <button type="button" class="mychat-icon-btn" id="mychat-account-btn" aria-label="تنظیمات حساب">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                                <circle cx="12" cy="8" r="4"></circle>
-                                <path d="M5 20a7 7 0 0 1 14 0"></path>
-                            </svg>
-                        </button>
-
-                        <button type="button" class="mychat-icon-btn" id="mychat-theme-toggle" aria-label="تغییر تم">
-                            <svg class="mychat-theme-icon mychat-theme-icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                                <circle cx="12" cy="12" r="4"></circle>
-                                <path d="M12 2v2"></path>
-                                <path d="M12 20v2"></path>
-                                <path d="m4.93 4.93 1.41 1.41"></path>
-                                <path d="m17.66 17.66 1.41 1.41"></path>
-                                <path d="M2 12h2"></path>
-                                <path d="M20 12h2"></path>
-                                <path d="m6.34 17.66-1.41 1.41"></path>
-                                <path d="m19.07 4.93-1.41 1.41"></path>
-                            </svg>
-                            <svg class="mychat-theme-icon mychat-theme-icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                                <path d="M21 12.79A9 9 0 1 1 11.21 3c0 3.03 1.2 5.93 3.34 8.07A11.4 11.4 0 0 0 21 12.79Z"></path>
-                            </svg>
-                        </button>
-
-                        <button type="button" class="mychat-icon-btn" id="mychat-logout-btn" aria-label="خروج">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                                <path d="M15 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h9"></path>
-                                <path d="M10 12h10"></path>
-                                <path d="M17 7l5 5-5 5"></path>
-                            </svg>
-                        </button>
-                    </div>
-                </header>
-
-                <div class="mychat-messages" id="mychat-messages" aria-live="polite">
-                    <div class="mychat-history-loader is-hidden" id="mychat-history-loader">در حال بارگذاری پیام‌های قبلی...</div>
-                </div>
+                                <!-- Telegram-style chat messages -->
+                                <div class="mychat-messages telegram-messages" id="mychat-messages" aria-live="polite">
+                                    <div class="telegram-day-separator">Today</div>
+                                    <div class="telegram-unread-separator">Unread Messages</div>
+                                    <div class="telegram-message is-pinned">
+                                        <div class="telegram-message-head">
+                                            <span class="telegram-message-author">اینترنت آزاد</span>
+                                            <span class="telegram-message-time">15:09</span>
+                                        </div>
+                                        <div class="telegram-message-body">
+                                            <span>کاتفیگ فول پرسرعت برای نت ملی مخصوص...</span>
+                                            <a href="#" class="telegram-message-link">T.me/MiTiVPN</a>
+                                        </div>
+                                        <div class="telegram-message-reactions">
+                                            <span>1.6K 👍</span>
+                                            <span>239 😂</span>
+                                            <span>67 🔥</span>
+                                            <span>46 😍</span>
+                                        </div>
+                                    </div>
+                                    <div class="telegram-message">
+                                        <div class="telegram-message-head">
+                                            <span class="telegram-message-author">اینترنت آزاد</span>
+                                            <span class="telegram-message-time">15:10</span>
+                                        </div>
+                                        <div class="telegram-message-body">
+                                            <span>سرور کمکی ⚡️ ملی شکن: <b>npvt</b></span>
+                                            <span class="telegram-message-file">11.3KB</span>
+                                        </div>
+                                    </div>
+                                    <div class="telegram-message">
+                                        <div class="telegram-message-head">
+                                            <span class="telegram-message-author">اینترنت آزاد</span>
+                                            <span class="telegram-message-time">15:11</span>
+                                        </div>
+                                        <div class="telegram-message-body">
+                                            <span>نحوه اتصال داخل اندروید کلیک کن 👇</span>
+                                        </div>
+                                    </div>
+                                    <div class="telegram-message">
+                                        <div class="telegram-message-head">
+                                            <span class="telegram-message-author">اینترنت آزاد</span>
+                                            <span class="telegram-message-time">15:12</span>
+                                        </div>
+                                        <div class="telegram-message-body">
+                                            <span>نحوه اتصال داخل آیفون کلیک کن 👇</span>
+                                        </div>
+                                    </div>
+                                    <div class="telegram-message">
+                                        <div class="telegram-message-head">
+                                            <span class="telegram-message-author">اینترنت آزاد</span>
+                                            <span class="telegram-message-time">15:13</span>
+                                        </div>
+                                        <div class="telegram-message-body">
+                                            <span>اینترنت آزاد برای همه، با چنل...</span>
+                                        </div>
+                                        <div class="telegram-message-reactions">
+                                            <span>3.3K 👍</span>
+                                            <span>973 😂</span>
+                                            <span>178 🔥</span>
+                                            <span>151 😍</span>
+                                        </div>
+                                    </div>
+                                </div>
 
                 <form id="mychat-composer" class="mychat-composer" enctype="multipart/form-data">
                     <button type="submit" class="mychat-send-btn" aria-label="ارسال">

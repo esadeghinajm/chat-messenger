@@ -176,6 +176,19 @@
         </div>
     </div>
 
+    <div class="mychat-message-actions-viewer is-hidden" id="mychat-message-actions-viewer" aria-hidden="true">
+        <button type="button" class="mychat-media-viewer-backdrop" data-message-actions-close aria-label="بستن عملیات پیام"></button>
+        <div class="mychat-message-actions-dialog" role="dialog" aria-modal="true" aria-label="عملیات پیام">
+            <div class="mychat-message-actions-sheet">
+                <div class="mychat-message-actions-head">
+                    <strong id="mychat-message-actions-title">عملیات پیام</strong>
+                    <span id="mychat-message-actions-subtitle">انتخاب کن با این پیام چه کاری انجام شود.</span>
+                </div>
+                <div class="mychat-message-actions-list" id="mychat-message-actions-list"></div>
+            </div>
+        </div>
+    </div>
+
     <div class="mychat-account-viewer is-hidden" id="mychat-account-viewer" aria-hidden="true">
         <button type="button" class="mychat-media-viewer-backdrop" data-account-close aria-label="بستن تنظیمات حساب"></button>
         <div class="mychat-account-viewer-dialog" role="dialog" aria-modal="true" aria-label="تنظیمات حساب">

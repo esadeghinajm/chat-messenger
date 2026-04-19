@@ -23,7 +23,10 @@
                 </label>
                 <label class="mychat-field">
                     <span>رمز عبور</span>
-                    <input type="password" name="password" autocomplete="current-password" required>
+                    <span class="mychat-password-input-wrap">
+                        <input type="password" name="password" autocomplete="current-password" required>
+                        <button type="button" class="mychat-password-toggle" data-password-toggle aria-label="نمایش رمز عبور">👁</button>
+                    </span>
                 </label>
                 <label class="mychat-check">
                     <input type="checkbox" name="remember_credentials" id="mychat-remember-credentials">
@@ -78,6 +81,13 @@
                     </div>
 
                     <div class="mychat-header-actions">
+                        <button type="button" class="mychat-icon-btn" id="mychat-account-btn" aria-label="تنظیمات حساب">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                <circle cx="12" cy="8" r="4"></circle>
+                                <path d="M5 20a7 7 0 0 1 14 0"></path>
+                            </svg>
+                        </button>
+
                         <button type="button" class="mychat-icon-btn" id="mychat-theme-toggle" aria-label="تغییر تم">
                             <svg class="mychat-theme-icon mychat-theme-icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                                 <circle cx="12" cy="12" r="4"></circle>
@@ -148,6 +158,63 @@
                 </div>
             </div>
             <div class="mychat-media-viewer-body" id="mychat-media-viewer-body"></div>
+        </div>
+    </div>
+
+    <div class="mychat-receipt-viewer is-hidden" id="mychat-receipt-viewer" aria-hidden="true">
+        <button type="button" class="mychat-media-viewer-backdrop" data-receipt-close aria-label="بستن جزئیات سین"></button>
+        <div class="mychat-receipt-viewer-dialog" role="dialog" aria-modal="true" aria-label="جزئیات سین پیام">
+            <div class="mychat-media-viewer-head">
+                <strong id="mychat-receipt-viewer-title">جزئیات سین</strong>
+                <div class="mychat-media-viewer-actions">
+                    <button type="button" class="mychat-icon-btn" data-receipt-close aria-label="بستن">×</button>
+                </div>
+            </div>
+            <div class="mychat-receipt-viewer-body" id="mychat-receipt-viewer-body"></div>
+        </div>
+    </div>
+
+    <div class="mychat-account-viewer is-hidden" id="mychat-account-viewer" aria-hidden="true">
+        <button type="button" class="mychat-media-viewer-backdrop" data-account-close aria-label="بستن تنظیمات حساب"></button>
+        <div class="mychat-account-viewer-dialog" role="dialog" aria-modal="true" aria-label="تنظیمات حساب">
+            <div class="mychat-media-viewer-head">
+                <strong>تنظیمات حساب</strong>
+                <div class="mychat-media-viewer-actions">
+                    <button type="button" class="mychat-icon-btn" data-account-close aria-label="بستن">×</button>
+                </div>
+            </div>
+            <div class="mychat-account-viewer-body">
+                <div class="mychat-account-card">
+                    <strong id="mychat-account-username">کاربر</strong>
+                    <span>برای حفظ امنیت، رمز جدید را فقط برای خودت نگه دار.</span>
+                </div>
+
+                <form id="mychat-password-form" class="mychat-form mychat-password-form" novalidate>
+                    <label class="mychat-field">
+                        <span>رمز عبور فعلی</span>
+                        <span class="mychat-password-input-wrap">
+                            <input type="password" name="current_password" autocomplete="current-password" required>
+                            <button type="button" class="mychat-password-toggle" data-password-toggle aria-label="نمایش رمز عبور">👁</button>
+                        </span>
+                    </label>
+                    <label class="mychat-field">
+                        <span>رمز عبور جدید</span>
+                        <span class="mychat-password-input-wrap">
+                            <input type="password" name="new_password" autocomplete="new-password" required>
+                            <button type="button" class="mychat-password-toggle" data-password-toggle aria-label="نمایش رمز عبور">👁</button>
+                        </span>
+                    </label>
+                    <label class="mychat-field">
+                        <span>تکرار رمز عبور جدید</span>
+                        <span class="mychat-password-input-wrap">
+                            <input type="password" name="confirm_password" autocomplete="new-password" required>
+                            <button type="button" class="mychat-password-toggle" data-password-toggle aria-label="نمایش رمز عبور">👁</button>
+                        </span>
+                    </label>
+                    <button type="submit" class="mychat-primary-btn">ذخیره رمز جدید</button>
+                    <p class="mychat-status mychat-account-status" id="mychat-password-status" aria-live="polite"></p>
+                </form>
+            </div>
         </div>
     </div>
 </div>

@@ -44,4 +44,10 @@ add_action('rest_api_init', function () {
         'permission_callback' => '__return_true'
     ]);
 
+    register_rest_route('chat/v1', '/account/password', [
+        'methods'  => 'POST',
+        'callback' => 'mychat_api_change_password',
+        'permission_callback' => '__return_true'
+    ]);
+
 });

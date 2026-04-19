@@ -2,13 +2,13 @@
 /**
  * Plugin Name: My Chatroom
  * Description: Mobile-first WordPress chat messenger with custom users, media support, and single-session tokens.
- * Version: 2.7.0
+ * Version: 2.9.2
  * Author: You
  */
 
 if (!defined('ABSPATH')) exit;
 
-define('MYCHAT_VERSION', '2.7.0');
+define('MYCHAT_VERSION', '2.9.2');
 define('MYCHAT_FILE', __FILE__);
 define('MYCHAT_PATH', plugin_dir_path(__FILE__));
 define('MYCHAT_URL', plugin_dir_url(__FILE__));
@@ -55,6 +55,11 @@ function mychat_enqueue_assets() {
 			'emptyMessage' => 'متن یا فایل را انتخاب کنید.',
 			'sessionExpired' => 'نشست شما منقضی شد. دوباره وارد شوید.',
 			'sending' => 'در حال ارسال...',
+			'changePasswordSuccess' => 'رمز عبور با موفقیت تغییر کرد.',
+			'changePasswordLoggedOut' => 'رمز عبور تغییر کرد و از همه دستگاه‌ها خارج شدید. دوباره وارد شوید.',
+			'changePasswordConfirm' => 'با تغییر رمز از همه دستگاه‌ها خارج می‌شوید. ادامه می‌دهید؟',
+			'changePasswordMismatch' => 'تکرار رمز عبور با رمز جدید یکسان نیست.',
+			'changePasswordTooShort' => 'رمز عبور جدید باید حداقل 6 کاراکتر باشد.',
 			'chatTitle' => 'بوگو',
 		),
 	));

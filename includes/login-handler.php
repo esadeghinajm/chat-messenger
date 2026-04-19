@@ -138,6 +138,73 @@ function mychat_api_update_preferences(WP_REST_Request $request) {
     ), 200);
 }
 
+function mychat_api_change_password(WP_REST_Request $request) {
+    global $wpdb;
+
+    $user = mychat_get_authenticated_user($request);
+
+    if (is_wp_error($user)) {
+        return $user;
+    }
+
+    $params = mychat_get_request_data($request);
+    $current_password = (string) ($params['current_password'] ?? '');
+    $new_password = (string) ($params['new_password'] ?? '');
+    $confirm_password = (string) ($params['confirm_password'] ?? '');
+
+    if ($current_password === '' || $new_password === '' || $confirm_password === '') {
+        return new WP_REST_Response(array(
+            'status' => 'error',
+            'message' => 'همه فیلدهای رمز عبور الزامی هستند.',
+        ), 400);
+    }
+
+    if (!mychat_is_password_valid($current_password, $user->password)) {
+        return new WP_REST_Response(array(
+            'status' => 'error',
+            'message' => 'رمز عبور فعلی نادرست است.',
+        ), 403);
+    }
+
+    if ($new_password !== $confirm_password) {
+        return new WP_REST_Response(array(
+            'status' => 'error',
+            'message' => 'تکرار رمز عبور با رمز جدید یکسان نیست.',
+        ), 400);
+    }
+
+    if (strlen($new_password) < 6) {
+        return new WP_REST_Response(array(
+            'status' => 'error',
+            'message' => 'رمز عبور جدید باید حداقل 6 کاراکتر باشد.',
+        ), 400);
+    }
+
+    if (hash_equals($current_password, $new_password)) {
+        return new WP_REST_Response(array(
+            'status' => 'error',
+            'message' => 'رمز عبور جدید باید با رمز فعلی متفاوت باشد.',
+        ), 400);
+    }
+
+    $wpdb->update(
+        $wpdb->prefix . 'chat_users',
+        array(
+            'password' => wp_hash_password($new_password),
+            'last_token' => '',
+        ),
+        array('id' => $user->id),
+        array('%s', '%s'),
+        array('%d')
+    );
+
+    return new WP_REST_Response(array(
+        'status' => 'success',
+        'message' => 'رمز عبور تغییر کرد و از همه دستگاه‌ها خارج شدید. دوباره وارد شوید.',
+        'force_logout' => true,
+    ), 200);
+}
+
 function mychat_api_logout(WP_REST_Request $request) {
     global $wpdb;
 

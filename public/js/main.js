@@ -13,6 +13,11 @@
                 emptyMessage: "متن یا فایل را انتخاب کنید.",
                 sessionExpired: "نشست شما منقضی شد. دوباره وارد شوید.",
                 sending: "در حال ارسال...",
+                changePasswordSuccess: "رمز عبور با موفقیت تغییر کرد.",
+                changePasswordLoggedOut: "رمز عبور تغییر کرد و از همه دستگاه‌ها خارج شدید. دوباره وارد شوید.",
+                changePasswordConfirm: "با تغییر رمز از همه دستگاه‌ها خارج می‌شوید. ادامه می‌دهید؟",
+                changePasswordMismatch: "تکرار رمز عبور با رمز جدید یکسان نیست.",
+                changePasswordTooShort: "رمز عبور جدید باید حداقل 6 کاراکتر باشد.",
                 chatTitle: "بوگو",
             },
         };
@@ -78,6 +83,8 @@
         isPolling: false,
         swipeGesture: null,
         uploadProgress: 0,
+        seenMarker: "",
+        messageReceipts: {},
     };
 
     const elements = {
@@ -90,6 +97,7 @@
         headerSubtitle: document.getElementById("mychat-header-subtitle"),
         avatarLetter: document.getElementById("mychat-avatar-letter"),
         themeToggle: document.getElementById("mychat-theme-toggle"),
+        accountButton: document.getElementById("mychat-account-btn"),
         logoutButton: document.getElementById("mychat-logout-btn"),
         sidebar: document.getElementById("mychat-sidebar"),
         sidebarToggle: document.getElementById("mychat-sidebar-toggle"),
@@ -107,6 +115,14 @@
         mediaViewerBody: document.getElementById("mychat-media-viewer-body"),
         mediaViewerTitle: document.getElementById("mychat-media-viewer-title"),
         mediaDownload: document.getElementById("mychat-media-download"),
+        receiptViewer: document.getElementById("mychat-receipt-viewer"),
+        receiptViewerTitle: document.getElementById("mychat-receipt-viewer-title"),
+        receiptViewerBody: document.getElementById("mychat-receipt-viewer-body"),
+        accountViewer: document.getElementById("mychat-account-viewer"),
+        accountUsername: document.getElementById("mychat-account-username"),
+        passwordForm: document.getElementById("mychat-password-form"),
+        passwordStatus: document.getElementById("mychat-password-status"),
+        passwordToggles: Array.from(document.querySelectorAll("[data-password-toggle]")),
     };
 
     function setScreen(screen) {
@@ -189,9 +205,81 @@
         elements.sidebarOverlay.classList.remove("is-visible");
     }
 
+    function resetPasswordForm() {
+        if (!elements.passwordForm) {
+            return;
+        }
+
+        elements.passwordForm.reset();
+        if (elements.passwordStatus) {
+            elements.passwordStatus.textContent = "";
+        }
+    }
+
+    function closeAccountViewer() {
+        if (!elements.accountViewer) {
+            return;
+        }
+
+        elements.accountViewer.classList.add("is-hidden");
+        elements.accountViewer.setAttribute("aria-hidden", "true");
+        resetPasswordForm();
+        elements.passwordToggles.forEach((button) => {
+            const input = button.parentElement?.querySelector("input");
+
+            if (input) {
+                input.type = "password";
+            }
+
+            updatePasswordToggleButton(button, input);
+        });
+    }
+
+    function openAccountViewer() {
+        if (!elements.accountViewer) {
+            return;
+        }
+
+        if (elements.accountUsername) {
+            elements.accountUsername.textContent = state.username || "کاربر";
+        }
+
+        resetPasswordForm();
+        elements.accountViewer.classList.remove("is-hidden");
+        elements.accountViewer.setAttribute("aria-hidden", "false");
+
+        const firstInput = elements.passwordForm?.querySelector('input[name="current_password"]');
+        if (firstInput) {
+            firstInput.focus();
+        }
+    }
+
     function openSidebar() {
         elements.sidebar.classList.add("is-open");
         elements.sidebarOverlay.classList.add("is-visible");
+    }
+
+    function updatePasswordToggleButton(button, input) {
+        if (!button || !input) {
+            return;
+        }
+
+        const isVisible = input.type === "text";
+        button.classList.toggle("is-active", isVisible);
+        button.setAttribute("aria-label", isVisible ? "مخفی‌کردن رمز عبور" : "نمایش رمز عبور");
+        button.textContent = isVisible ? "🙈" : "👁";
+    }
+
+    function setLoginStatus(message) {
+        if (elements.loginStatus) {
+            elements.loginStatus.textContent = message || "";
+        }
+    }
+
+    function forceRelogin(message) {
+        clearSession();
+        setLoginStatus(message);
+        restoreRememberedCredentials();
     }
 
     function stopPolling() {
@@ -207,6 +295,8 @@
         state.token = "";
         state.userId = 0;
         state.username = "";
+        state.seenMarker = "";
+        state.messageReceipts = {};
         state.lastId = 0;
         state.rooms = [];
         state.users = [];
@@ -224,6 +314,7 @@
         renderContacts();
         renderEmpty();
         resetComposer();
+        closeAccountViewer();
         closeSidebar();
         elements.loginStatus.textContent = "";
         applyTheme("light");
@@ -270,6 +361,22 @@
         }
 
         return new Intl.DateTimeFormat("fa-IR", {
+            hour: "2-digit",
+            minute: "2-digit",
+        }).format(date);
+    }
+
+    function formatExactTime(dateValue) {
+        const date = new Date(String(dateValue).replace(" ", "T"));
+
+        if (Number.isNaN(date.getTime())) {
+            return "";
+        }
+
+        return new Intl.DateTimeFormat("fa-IR", {
+            year: "numeric",
+            month: "2-digit",
+            day: "2-digit",
             hour: "2-digit",
             minute: "2-digit",
         }).format(date);
@@ -612,6 +719,146 @@
         `;
     }
 
+    function getReceiptSummaryText(message) {
+        if (state.activeConversation.type === "direct") {
+            if (message.is_seen && Array.isArray(message.seen_by) && message.seen_by[0]?.seen_at) {
+                return `دیده شد ${formatExactTime(message.seen_by[0].seen_at)}`;
+            }
+
+            return message.is_seen ? "دیده شد" : "ارسال شد";
+        }
+
+        if (!message.seen_count) {
+            return "هنوز کسی این پیام را ندیده است";
+        }
+
+        return `${message.seen_count} نفر دیده‌اند`;
+    }
+
+    function getSeenNames(message) {
+        if (!Array.isArray(message.seen_by)) {
+            return [];
+        }
+
+        return message.seen_by.map((item) => String(item.username || "")).filter(Boolean);
+    }
+
+    function createReceiptStatusMarkup(message, isMine) {
+        if (!isMine) {
+            return "";
+        }
+
+        const messageId = Number(message.id || 0);
+
+        if (state.activeConversation.type === "direct") {
+            const statusClass = message.is_seen ? "is-seen" : "is-sent";
+            const statusLabel = getReceiptSummaryText(message);
+            return `<button type="button" class="mychat-read-status ${statusClass}" data-receipt-trigger="${messageId}" title="${escapeHtml(statusLabel)}" aria-label="${escapeHtml(statusLabel)}">${message.is_seen ? "✓✓" : "✓"}</button>`;
+        }
+
+        const seenLabel = getReceiptSummaryText(message);
+        const count = Number(message.seen_count || 0);
+        return `<button type="button" class="mychat-read-meta${count > 0 ? " is-active" : ""}" data-receipt-trigger="${messageId}" title="${escapeHtml(seenLabel)}" aria-label="${escapeHtml(seenLabel)}">${count > 0 ? `سین ${count} نفر` : "بدون سین"}</button>`;
+    }
+
+    function updateMessageReceipt(messageId, receipt) {
+        const messageItem = elements.messages.querySelector(`[data-id="${String(messageId)}"]`);
+
+        if (!messageItem || !messageItem.classList.contains("is-sent")) {
+            return;
+        }
+
+        state.messageReceipts[String(messageId)] = {
+            ...receipt,
+            id: Number(messageId),
+        };
+
+        const tools = messageItem.querySelector(".mychat-message-tools");
+        if (tools && state.activeConversation.type === "direct") {
+            const existingStatus = tools.querySelector(".mychat-read-status");
+            const statusMarkup = createReceiptStatusMarkup(receipt, true);
+
+            if (existingStatus) {
+                existingStatus.remove();
+            }
+
+            if (statusMarkup) {
+                tools.insertAdjacentHTML("beforeend", statusMarkup);
+            }
+        }
+
+        let metaNode = messageItem.querySelector(".mychat-read-meta");
+        const metaMarkup = state.activeConversation.type === "global" ? createReceiptStatusMarkup(receipt, true) : "";
+
+        if (metaNode) {
+            metaNode.remove();
+        }
+
+        if (metaMarkup) {
+            messageItem.insertAdjacentHTML("beforeend", metaMarkup);
+        }
+    }
+
+    function applyReceipts(receipts) {
+        if (!receipts || typeof receipts !== "object") {
+            return;
+        }
+
+        Object.entries(receipts).forEach(([messageId, receipt]) => {
+            updateMessageReceipt(messageId, receipt || {});
+        });
+    }
+
+    function closeReceiptViewer() {
+        if (!elements.receiptViewer) {
+            return;
+        }
+
+        elements.receiptViewer.classList.add("is-hidden");
+        elements.receiptViewer.setAttribute("aria-hidden", "true");
+        elements.receiptViewerTitle.textContent = "جزئیات سین";
+        elements.receiptViewerBody.innerHTML = "";
+    }
+
+    function createReceiptViewerMarkup(receipt) {
+        const seenBy = Array.isArray(receipt?.seen_by) ? receipt.seen_by : [];
+
+        if (seenBy.length === 0) {
+            return '<div class="mychat-receipt-empty">هنوز کسی این پیام را ندیده است.</div>';
+        }
+
+        return `
+            <div class="mychat-receipt-list">
+                ${seenBy.map((item) => `
+                    <div class="mychat-receipt-item">
+                        <div class="mychat-receipt-user">
+                            <strong>${escapeHtml(item.username || "کاربر")}</strong>
+                            <span>${escapeHtml(formatExactTime(item.seen_at) || "زمان ثبت نشده")}</span>
+                        </div>
+                        <span class="mychat-receipt-badge">دیده</span>
+                    </div>
+                `).join("")}
+            </div>
+        `;
+    }
+
+    function openReceiptViewer(messageId) {
+        if (!elements.receiptViewer) {
+            return;
+        }
+
+        const receipt = state.messageReceipts[String(messageId)] || null;
+
+        if (!receipt) {
+            return;
+        }
+
+        elements.receiptViewerTitle.textContent = state.activeConversation.type === "direct" ? "زمان دیده شدن" : "چه کسانی پیام را دیده‌اند";
+        elements.receiptViewerBody.innerHTML = createReceiptViewerMarkup(receipt);
+        elements.receiptViewer.classList.remove("is-hidden");
+        elements.receiptViewer.setAttribute("aria-hidden", "false");
+    }
+
     function activateReplyFromMessage(messageItem) {
         if (!messageItem) {
             return;
@@ -855,11 +1102,13 @@
                     <span class="mychat-author" style="--mychat-author-color: ${authorColor}">${escapeHtml(isMine ? "شما" : message.username || `کاربر ${message.user_id}`)}</span>
                     <div class="mychat-message-tools">
                         <time class="mychat-time">${escapeHtml(formatTime(message.created_at))}</time>
+                        ${createReceiptStatusMarkup(message, isMine)}
                     </div>
                 </div>
                 ${createReplyMarkup(message)}
                 ${createMediaMarkup(message)}
                 ${message.message ? `<p class="mychat-text">${escapeHtml(message.message)}</p>` : ""}
+                ${state.activeConversation.type === "global" ? createReceiptStatusMarkup(message, isMine) : ""}
             `;
 
             fragment.appendChild(item);
@@ -880,6 +1129,7 @@
         }
 
         updateHistoryState(messages, replace, prepend, hasMore);
+        applyReceipts(Object.fromEntries(messages.filter((message) => Number(message.user_id) === state.userId).map((message) => [String(message.id), message])));
 
         if (!prepend) {
             scrollToBottom(replace || messages.length > 0);
@@ -889,6 +1139,9 @@
     async function loadLatestMessages() {
         const params = getConversationQuery();
         params.set("last_id", String(state.lastId));
+        params.set("loaded_from_id", String(state.oldestId || state.lastId || 0));
+        params.set("loaded_to_id", String(state.lastId || 0));
+        params.set("seen_marker", state.seenMarker || "");
         params.set("timeout", "0");
 
         const data = await request(`messages?${params.toString()}`, {
@@ -897,6 +1150,8 @@
         });
 
         renderMessages(data.messages || [], false, false, data.has_more);
+        state.seenMarker = data.seen_marker || state.seenMarker;
+        applyReceipts(data.receipts || {});
     }
 
     async function loadOlderMessages() {
@@ -910,12 +1165,16 @@
         try {
             const params = getConversationQuery();
             params.set("before_id", String(state.oldestId));
+            params.set("loaded_from_id", String(state.oldestId || 0));
+            params.set("loaded_to_id", String(state.lastId || 0));
             const data = await request(`messages?${params.toString()}`, {
                 method: "GET",
                 headers: getHeaders(),
             });
 
             renderMessages(data.messages || [], false, true, data.has_more);
+            state.seenMarker = data.seen_marker || state.seenMarker;
+            applyReceipts(data.receipts || {});
         } finally {
             state.isLoadingOlderMessages = false;
             setHistoryLoaderVisible(false);
@@ -1015,6 +1274,8 @@
 
     async function loadInitialMessages() {
         const params = getConversationQuery();
+        params.set("loaded_from_id", String(state.oldestId || 0));
+        params.set("loaded_to_id", String(state.lastId || 0));
         const data = await request(`messages?${params.toString()}`, {
             method: "GET",
             headers: getHeaders(),
@@ -1024,6 +1285,8 @@
         state.oldestId = 0;
         state.hasOlderMessages = false;
         renderMessages(data.messages || [], true, false, data.has_more);
+        state.seenMarker = data.seen_marker || "";
+        applyReceipts(data.receipts || {});
         setHistoryLoaderVisible(false);
         await markConversationSeen();
     }
@@ -1031,6 +1294,8 @@
     async function switchConversation(type, recipientId) {
         stopPolling();
         state.lastId = 0;
+        state.seenMarker = "";
+        state.messageReceipts = {};
         clearReplyTarget();
 
         if (type === "direct") {
@@ -1073,6 +1338,9 @@
         try {
             const params = getConversationQuery();
             params.set("last_id", String(state.lastId));
+            params.set("loaded_from_id", String(state.oldestId || state.lastId || 0));
+            params.set("loaded_to_id", String(state.lastId || 0));
+            params.set("seen_marker", state.seenMarker || "");
             params.set("timeout", String(settings.pollTimeout || 20));
 
             const data = await request(`messages?${params.toString()}`, {
@@ -1082,6 +1350,8 @@
             });
 
             renderMessages(data.messages || [], false);
+            state.seenMarker = data.seen_marker || state.seenMarker;
+            applyReceipts(data.receipts || {});
             if ((data.messages || []).length > 0) {
                 await markConversationSeen();
             }
@@ -1257,6 +1527,23 @@
         clearSession();
     });
 
+    elements.passwordToggles.forEach((button) => {
+        const input = button.parentElement?.querySelector("input");
+        updatePasswordToggleButton(button, input);
+
+        button.addEventListener("click", () => {
+            const currentInput = button.parentElement?.querySelector("input");
+
+            if (!currentInput) {
+                return;
+            }
+
+            currentInput.type = currentInput.type === "password" ? "text" : "password";
+            updatePasswordToggleButton(button, currentInput);
+            currentInput.focus();
+        });
+    });
+
     elements.roomList.addEventListener("click", async (event) => {
         const button = event.target.closest(".mychat-room-item");
 
@@ -1286,6 +1573,13 @@
                 downloadTarget.dataset.fileUrl,
                 decodeDataValue(downloadTarget.dataset.fileName)
             );
+            return;
+        }
+
+        const receiptTrigger = event.target.closest("[data-receipt-trigger]");
+
+        if (receiptTrigger) {
+            openReceiptViewer(Number(receiptTrigger.dataset.receiptTrigger || 0));
             return;
         }
 
@@ -1328,6 +1622,20 @@
         });
     }
 
+    if (elements.receiptViewer) {
+        elements.receiptViewer.addEventListener("click", (event) => {
+            if (event.target.closest("[data-receipt-close]")) {
+                closeReceiptViewer();
+            }
+        });
+
+        document.addEventListener("keydown", (event) => {
+            if (event.key === "Escape" && !elements.receiptViewer.classList.contains("is-hidden")) {
+                closeReceiptViewer();
+            }
+        });
+    }
+
     if (elements.themeToggle) {
         elements.themeToggle.addEventListener("click", async () => {
             const previousTheme = state.themePreference;
@@ -1338,6 +1646,91 @@
                 await persistThemePreference(nextTheme);
             } catch (error) {
                 applyTheme(previousTheme);
+            }
+        });
+    }
+
+    if (elements.accountButton) {
+        elements.accountButton.addEventListener("click", openAccountViewer);
+    }
+
+    if (elements.accountViewer) {
+        elements.accountViewer.addEventListener("click", (event) => {
+            if (event.target.closest("[data-account-close]")) {
+                closeAccountViewer();
+            }
+        });
+
+        document.addEventListener("keydown", (event) => {
+            if (event.key === "Escape" && !elements.accountViewer.classList.contains("is-hidden")) {
+                closeAccountViewer();
+            }
+        });
+    }
+
+    if (elements.passwordForm) {
+        elements.passwordForm.addEventListener("submit", async (event) => {
+            event.preventDefault();
+
+            const submitButton = elements.passwordForm.querySelector("button[type='submit']");
+            const formData = new FormData(elements.passwordForm);
+            const currentPassword = String(formData.get("current_password") || "").trim();
+            const newPassword = String(formData.get("new_password") || "").trim();
+            const confirmPassword = String(formData.get("confirm_password") || "").trim();
+
+            if (elements.passwordStatus) {
+                elements.passwordStatus.textContent = "";
+            }
+
+            if (newPassword !== confirmPassword) {
+                if (elements.passwordStatus) {
+                    elements.passwordStatus.textContent = settings.strings.changePasswordMismatch || "تکرار رمز عبور با رمز جدید یکسان نیست.";
+                }
+                return;
+            }
+
+            if (newPassword.length < 6) {
+                if (elements.passwordStatus) {
+                    elements.passwordStatus.textContent = settings.strings.changePasswordTooShort || "رمز عبور جدید باید حداقل 6 کاراکتر باشد.";
+                }
+                return;
+            }
+
+            if (!window.confirm(settings.strings.changePasswordConfirm || "با تغییر رمز از همه دستگاه‌ها خارج می‌شوید. ادامه می‌دهید؟")) {
+                return;
+            }
+
+            submitButton.disabled = true;
+
+            try {
+                const data = await request("account/password", {
+                    method: "POST",
+                    headers: { ...getHeaders({ "Content-Type": "application/json" }) },
+                    body: JSON.stringify({
+                        user_id: state.userId,
+                        current_password: currentPassword,
+                        new_password: newPassword,
+                        confirm_password: confirmPassword,
+                    }),
+                });
+
+                if (localStorage.getItem(storageKeys.rememberCredentials) === "1") {
+                    localStorage.setItem(storageKeys.rememberedPassword, newPassword);
+                }
+
+                if (elements.passwordStatus) {
+                    elements.passwordStatus.textContent = data.message || settings.strings.changePasswordLoggedOut || settings.strings.changePasswordSuccess || "رمز عبور تغییر کرد و از همه دستگاه‌ها خارج شدید. دوباره وارد شوید.";
+                }
+
+                window.setTimeout(() => {
+                    forceRelogin(data.message || settings.strings.changePasswordLoggedOut || settings.strings.changePasswordSuccess || "رمز عبور تغییر کرد و از همه دستگاه‌ها خارج شدید. دوباره وارد شوید.");
+                }, 900);
+            } catch (error) {
+                if (elements.passwordStatus) {
+                    elements.passwordStatus.textContent = error.message || settings.strings.networkError;
+                }
+            } finally {
+                submitButton.disabled = false;
             }
         });
     }

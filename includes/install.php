@@ -13,10 +13,12 @@ function mychat_install() {
         username varchar(50) NOT NULL,
         password varchar(255) NOT NULL,
         last_token varchar(128) NOT NULL DEFAULT '',
+        last_active_at datetime DEFAULT NULL,
         theme_preference varchar(20) NOT NULL DEFAULT 'light',
         created_at datetime DEFAULT CURRENT_TIMESTAMP,
         PRIMARY KEY (id),
-        UNIQUE KEY username (username)
+        UNIQUE KEY username (username),
+        KEY last_active_at (last_active_at)
     ) {$charset};";
 
     $table_messages = $wpdb->prefix . 'chat_messages';

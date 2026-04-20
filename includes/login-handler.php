@@ -36,6 +36,22 @@ function mychat_auth_error($message = 'نشست نامعتبر است.') {
     );
 }
 
+function mychat_get_activity_timestamp() {
+    return current_time('mysql', true);
+}
+
+function mychat_touch_user_activity($user_id) {
+    global $wpdb;
+
+    $wpdb->update(
+        $wpdb->prefix . 'chat_users',
+        array('last_active_at' => mychat_get_activity_timestamp()),
+        array('id' => (int) $user_id),
+        array('%s'),
+        array('%d')
+    );
+}
+
 function mychat_get_authenticated_user(WP_REST_Request $request) {
     global $wpdb;
 
@@ -54,6 +70,9 @@ function mychat_get_authenticated_user(WP_REST_Request $request) {
     if (!$user || $user->last_token === '' || !hash_equals($user->last_token, $token)) {
         return mychat_auth_error('نشست شما منقضی شده است.');
     }
+
+    mychat_touch_user_activity((int) $user->id);
+    $user->last_active_at = mychat_get_activity_timestamp();
 
     return $user;
 }
@@ -86,8 +105,11 @@ function mychat_api_login(WP_REST_Request $request) {
 
     $token = wp_generate_password(64, false, false);
 
-    $update_data = array('last_token' => $token);
-    $update_format = array('%s');
+    $update_data = array(
+        'last_token' => $token,
+        'last_active_at' => mychat_get_activity_timestamp(),
+    );
+    $update_format = array('%s', '%s');
 
     if (!wp_check_password($password, $user->password)) {
         $update_data['password'] = wp_hash_password($password);
@@ -216,9 +238,12 @@ function mychat_api_logout(WP_REST_Request $request) {
 
     $wpdb->update(
         $wpdb->prefix . 'chat_users',
-        array('last_token' => ''),
+        array(
+            'last_token' => '',
+            'last_active_at' => mychat_get_activity_timestamp(),
+        ),
         array('id' => $user->id),
-        array('%s'),
+        array('%s', '%s'),
         array('%d')
     );
 

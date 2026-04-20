@@ -316,20 +316,30 @@ function mychat_api_get_contacts(WP_REST_Request $request) {
         return $user;
     }
 
+    $online_cutoff = gmdate('Y-m-d H:i:s', time() - (5 * MINUTE_IN_SECONDS));
     $users = $wpdb->get_results(
-        "SELECT id, username FROM {$wpdb->prefix}chat_users ORDER BY CASE WHEN id = " . (int) $user->id . " THEN 0 ELSE 1 END, username ASC"
+        "SELECT id, username, last_active_at, last_token FROM {$wpdb->prefix}chat_users ORDER BY CASE WHEN id = " . (int) $user->id . " THEN 0 ELSE 1 END, username ASC"
     );
 
     $last_seen_map = mychat_get_last_seen_map((int) $user->id);
     $users_payload = array();
+    $online_count = 0;
 
     foreach ($users as $contact) {
         $recipient_id = (int) $contact->id;
         $room_key = 'direct:' . $recipient_id;
+        $is_online = !empty($contact->last_token) && !empty($contact->last_active_at) && strcmp((string) $contact->last_active_at, $online_cutoff) >= 0;
+
+        if ($is_online) {
+            $online_count++;
+        }
+
         $users_payload[] = array(
             'id' => $recipient_id,
             'username' => $contact->username,
             'is_self' => $recipient_id === (int) $user->id,
+            'is_online' => $is_online,
+            'last_active_at' => $contact->last_active_at,
             'unread_count' => mychat_get_unread_count((int) $user->id, 'direct', $recipient_id, $last_seen_map[$room_key] ?? 0),
         );
     }
@@ -341,6 +351,8 @@ function mychat_api_get_contacts(WP_REST_Request $request) {
                 'id' => 'global',
                 'type' => 'global',
                 'title' => 'دورهمی',
+                'member_count' => count($users_payload),
+                'online_count' => $online_count,
                 'unread_count' => mychat_get_unread_count((int) $user->id, 'global', 0, $last_seen_map['global'] ?? 0),
             ),
         ),

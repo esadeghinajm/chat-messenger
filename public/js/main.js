@@ -81,11 +81,15 @@
         return window.matchMedia("(hover: none), (pointer: coarse)").matches;
     }
 
+    function isMobileViewport() {
+        return window.matchMedia("(max-width: 919px)").matches;
+    }
+
     const state = {
         token: localStorage.getItem(storageKeys.token) || "",
         userId: Number(localStorage.getItem(storageKeys.userId) || 0),
         username: localStorage.getItem(storageKeys.username) || "",
-        themePreference: localStorage.getItem(storageKeys.themePreference) || "light",
+        themePreference: localStorage.getItem(storageKeys.themePreference) || "dark",
         replyTarget: null,
         editTarget: null,
         lastId: 0,
@@ -108,10 +112,14 @@
         seenMarker: "",
         messageReceipts: {},
         messageActionTargetId: 0,
+        hasOpenedConversation: false,
+        roomSearchQuery: "",
+        conversationSnapshots: {},
         admin: createAdminState(),
     };
 
     const elements = {
+        shell: document.getElementById("mychat-shell"),
         loginScreen: root.querySelector('[data-screen="login"]'),
         chatScreen: root.querySelector('[data-screen="chat"]'),
         loginForm: document.getElementById("mychat-login-form"),
@@ -124,10 +132,15 @@
         accountButton: document.getElementById("mychat-account-btn"),
         logoutButton: document.getElementById("mychat-logout-btn"),
         sidebar: document.getElementById("mychat-sidebar"),
+        sidebarMenu: root.querySelector(".mychat-sidebar-menu"),
         sidebarToggle: document.getElementById("mychat-sidebar-toggle"),
         sidebarClose: document.getElementById("mychat-sidebar-close"),
         sidebarOverlay: document.getElementById("mychat-sidebar-overlay"),
+        roomSearch: document.getElementById("mychat-room-search"),
         roomList: document.getElementById("mychat-room-list"),
+        pinnedBar: document.getElementById("mychat-pinned-bar"),
+        pinnedLabel: document.getElementById("mychat-pinned-label"),
+        pinnedText: document.getElementById("mychat-pinned-text"),
         messages: document.getElementById("mychat-messages"),
         composer: document.getElementById("mychat-composer"),
         messageInput: document.getElementById("mychat-message-input"),
@@ -252,6 +265,24 @@
         elements.sidebarOverlay.classList.remove("is-visible");
     }
 
+    function enterOverviewMode() {
+        state.hasOpenedConversation = false;
+
+        if (elements.shell) {
+            elements.shell.classList.add("is-overview");
+        }
+
+        openSidebar();
+    }
+
+    function leaveOverviewMode() {
+        state.hasOpenedConversation = true;
+
+        if (elements.shell) {
+            elements.shell.classList.remove("is-overview");
+        }
+    }
+
     function resetPasswordForm() {
         if (!elements.passwordForm) {
             return;
@@ -352,6 +383,7 @@
         state.token = "";
         state.userId = 0;
         state.username = "";
+        state.hasOpenedConversation = false;
         state.seenMarker = "";
         state.messageReceipts = {};
         state.admin = createAdminState();
@@ -377,8 +409,11 @@
         closeReceiptViewer();
         closeAccountViewer();
         closeSidebar();
+        if (elements.shell) {
+            elements.shell.classList.remove("is-overview");
+        }
         elements.loginStatus.textContent = "";
-        applyTheme("light");
+        applyTheme("dark");
         setScreen("login");
     }
 
@@ -808,12 +843,245 @@
         }).format(date);
     }
 
+    function formatPresenceTime(dateValue) {
+        const date = parseServerDate(dateValue);
+
+        if (!date) {
+            return "";
+        }
+
+        const now = new Date();
+        const diffInMs = now.getTime() - date.getTime();
+        const diffInMinutes = Math.max(0, Math.floor(diffInMs / (60 * 1000)));
+
+        if (diffInMinutes < 1) {
+            return "لحظاتی پیش";
+        }
+
+        if (diffInMinutes < 60) {
+            return `${new Intl.NumberFormat("fa-IR").format(diffInMinutes)} دقیقه پیش`;
+        }
+
+        if (diffInMinutes < 6 * 60) {
+            const diffInHours = Math.floor(diffInMinutes / 60);
+            return `${new Intl.NumberFormat("fa-IR").format(diffInHours)} ساعت پیش`;
+        }
+
+        const dayFormatter = new Intl.DateTimeFormat("en-CA", {
+            year: "numeric",
+            month: "2-digit",
+            day: "2-digit",
+            timeZone: appTimeZone,
+        });
+        const today = dayFormatter.format(new Date());
+        const yesterday = dayFormatter.format(new Date(Date.now() - 24 * 60 * 60 * 1000));
+        const targetDay = dayFormatter.format(date);
+
+        if (targetDay === today) {
+            return `امروز ساعت ${formatTime(dateValue)}`;
+        }
+
+        if (targetDay === yesterday) {
+            return `دیروز ساعت ${formatTime(dateValue)}`;
+        }
+
+        return formatExactTime(dateValue);
+    }
+
+    function formatConversationCount(count, label) {
+        const normalizedCount = Number(count || 0);
+        return `${new Intl.NumberFormat("fa-IR").format(normalizedCount)} ${label}`;
+    }
+
     function getConversationKey(type, recipientId) {
         return type === "direct" ? `direct:${recipientId}` : "global";
     }
 
     function formatUnreadCount(count) {
         return count > 99 ? "99+" : String(count);
+    }
+
+    function getConversationSnapshot(type, recipientId) {
+        return state.conversationSnapshots[getConversationKey(type, recipientId)] || null;
+    }
+
+    function setConversationSnapshot(type, recipientId, snapshot) {
+        const key = getConversationKey(type, recipientId);
+        state.conversationSnapshots[key] = {
+            ...(state.conversationSnapshots[key] || {}),
+            ...(snapshot || {}),
+        };
+    }
+
+    function getDirectConversationTitle(user) {
+        return user?.is_self ? "Saved Messages" : String(user?.username || "گفتگو");
+    }
+
+    function getDirectConversationSubtitle(user) {
+        if (user?.is_self) {
+            return "یادداشت‌ها و پیام‌های شخصی";
+        }
+
+        if (user?.is_online) {
+            return "الان آنلاین";
+        }
+
+        if (user?.last_active_at) {
+            return `آخرین بازدید ${formatPresenceTime(user.last_active_at)}`;
+        }
+
+        return "آخرین بازدید نامشخص";
+    }
+
+    function getGlobalConversationTitle() {
+        return "دورهمی";
+    }
+
+    function getGlobalConversationRoom() {
+        return state.rooms.find((room) => room?.type === "global") || null;
+    }
+
+    function getGlobalConversationSubtitle(room = getGlobalConversationRoom()) {
+        const memberCount = formatConversationCount(room?.member_count || state.users.length, "عضو");
+        const onlineCount = formatConversationCount(room?.online_count || 0, "آنلاین");
+        return `${memberCount}، ${onlineCount}`;
+    }
+
+    function refreshActiveConversationDetails() {
+        if (state.activeConversation.type === "direct") {
+            const selectedUser = state.users.find((user) => Number(user.id) === Number(state.activeConversation.recipientId));
+
+            if (!selectedUser) {
+                return;
+            }
+
+            state.activeConversation = {
+                ...state.activeConversation,
+                title: getDirectConversationTitle(selectedUser),
+                subtitle: getDirectConversationSubtitle(selectedUser),
+            };
+        } else {
+            state.activeConversation = {
+                ...state.activeConversation,
+                title: getGlobalConversationTitle(),
+                subtitle: getGlobalConversationSubtitle(),
+            };
+        }
+
+        updateConversationHeader();
+    }
+
+    function formatRoomTimestamp(dateValue) {
+        const date = parseServerDate(dateValue);
+
+        if (!date) {
+            return "";
+        }
+
+        const dayFormatter = new Intl.DateTimeFormat("en-CA", {
+            year: "numeric",
+            month: "2-digit",
+            day: "2-digit",
+            timeZone: appTimeZone,
+        });
+
+        if (dayFormatter.format(date) === dayFormatter.format(new Date())) {
+            return formatTime(dateValue);
+        }
+
+        return new Intl.DateTimeFormat("en-US", {
+            month: "short",
+            day: "numeric",
+            timeZone: appTimeZone,
+        }).format(date);
+    }
+
+    function formatDaySeparatorLabel(dateValue) {
+        const date = parseServerDate(dateValue);
+
+        if (!date) {
+            return "";
+        }
+
+        const dayFormatter = new Intl.DateTimeFormat("en-CA", {
+            year: "numeric",
+            month: "2-digit",
+            day: "2-digit",
+            timeZone: appTimeZone,
+        });
+        const currentDay = dayFormatter.format(new Date());
+        const previousDay = dayFormatter.format(new Date(Date.now() - 24 * 60 * 60 * 1000));
+        const targetDay = dayFormatter.format(date);
+
+        if (targetDay === currentDay) {
+            return "Today";
+        }
+
+        if (targetDay === previousDay) {
+            return "Yesterday";
+        }
+
+        return new Intl.DateTimeFormat("fa-IR", {
+            month: "long",
+            day: "numeric",
+            timeZone: appTimeZone,
+        }).format(date);
+    }
+
+    function getConversationPreview(type, recipientId, fallbackText) {
+        const snapshot = getConversationSnapshot(type, recipientId);
+
+        if (!snapshot?.summary) {
+            return fallbackText;
+        }
+
+        return snapshot.outgoing ? `You: ${snapshot.summary}` : snapshot.summary;
+    }
+
+    function matchesRoomSearch(title, preview) {
+        const query = String(state.roomSearchQuery || "").trim().toLocaleLowerCase();
+
+        if (!query) {
+            return true;
+        }
+
+        return `${title} ${preview}`.toLocaleLowerCase().includes(query);
+    }
+
+    function syncPinnedBar() {
+        if (!elements.pinnedBar || !elements.pinnedLabel || !elements.pinnedText) {
+            return;
+        }
+
+        const snapshot = getConversationSnapshot(state.activeConversation.type, state.activeConversation.recipientId);
+        const label = state.activeConversation.type === "global"
+            ? "Pinned room info"
+            : state.activeConversation.title;
+        const text = snapshot?.summary || state.activeConversation.subtitle || "";
+
+        elements.pinnedLabel.textContent = label;
+        elements.pinnedText.textContent = text;
+        elements.pinnedBar.classList.toggle("is-hidden", !text);
+        elements.pinnedBar.setAttribute("aria-hidden", text ? "false" : "true");
+    }
+
+    function syncActiveConversationSnapshotFromDom() {
+        const renderedMessages = Array.from(elements.messages.querySelectorAll(".mychat-message"));
+        const lastMessage = renderedMessages[renderedMessages.length - 1];
+
+        if (!lastMessage) {
+            syncPinnedBar();
+            return;
+        }
+
+        setConversationSnapshot(state.activeConversation.type, state.activeConversation.recipientId, {
+            summary: lastMessage.dataset.summary || state.activeConversation.subtitle,
+            createdAt: lastMessage.dataset.createdAt || "",
+            outgoing: lastMessage.classList.contains("is-sent"),
+        });
+
+        renderContacts();
+        syncPinnedBar();
     }
 
     function getAuthorColorSeed(message) {
@@ -1290,6 +1558,7 @@
         }
 
         applyMessageGrouping();
+        syncActiveConversationSnapshotFromDom();
     }
 
     function applyReceipts(receipts) {
@@ -1670,6 +1939,29 @@
         const loaderMarkup = elements.historyLoader ? elements.historyLoader.outerHTML : '<div class="mychat-history-loader is-hidden" id="mychat-history-loader">در حال بارگذاری پیام‌های قبلی...</div>';
         elements.messages.innerHTML = `${loaderMarkup}<div class="mychat-empty">برای این گفتگو هنوز پیامی ثبت نشده است.</div>`;
         elements.historyLoader = document.getElementById("mychat-history-loader");
+        syncPinnedBar();
+    }
+
+    function applyDaySeparators() {
+        elements.messages.querySelectorAll(".mychat-day-separator").forEach((node) => {
+            node.remove();
+        });
+
+        let previousDayLabel = "";
+
+        Array.from(elements.messages.querySelectorAll(".mychat-message")).forEach((messageItem) => {
+            const nextLabel = formatDaySeparatorLabel(messageItem.dataset.createdAt || "");
+
+            if (!nextLabel || nextLabel === previousDayLabel) {
+                return;
+            }
+
+            const separator = document.createElement("div");
+            separator.className = "mychat-day-separator";
+            separator.textContent = nextLabel;
+            elements.messages.insertBefore(separator, messageItem);
+            previousDayLabel = nextLabel;
+        });
     }
 
     function applyMessageGrouping() {
@@ -1836,6 +2128,18 @@
         updateHistoryState(messages, replace, prepend, hasMore);
         applyReceipts(Object.fromEntries(messages.filter((message) => Number(message.user_id) === state.userId).map((message) => [String(message.id), message])));
         applyMessageGrouping();
+        applyDaySeparators();
+
+        const latestMessage = messages[messages.length - 1];
+        if (latestMessage) {
+            setConversationSnapshot(state.activeConversation.type, state.activeConversation.recipientId, {
+                summary: getMessageSummary(latestMessage),
+                createdAt: latestMessage.created_at || "",
+                outgoing: Number(latestMessage.user_id) === state.userId,
+            });
+        }
+
+        syncActiveConversationSnapshotFromDom();
 
         if (!prepend) {
             scrollToBottom(replace || messages.length > 0);
@@ -1892,35 +2196,77 @@
         const activeKey = getConversationKey(state.activeConversation.type, state.activeConversation.recipientId);
         const globalUnreadCount = getUnreadCountForConversation("global", 0);
 
-        items.push(`
-            <button type="button" class="mychat-room-item ${activeKey === "global" ? "is-active" : ""}" data-type="global" data-recipient-id="0">
-                <span class="mychat-room-avatar">#</span>
-                <span class="mychat-room-copy">
-                    <strong>دورهمی</strong>
-                    <small>چت عمومی بین همه کاربران</small>
-                </span>
-                ${globalUnreadCount > 0 ? `<span class="mychat-room-badge" aria-label="${formatUnreadCount(globalUnreadCount)} پیام نخوانده">${formatUnreadCount(globalUnreadCount)}</span>` : ""}
-            </button>
-        `);
+        const globalTitle = getGlobalConversationTitle();
+        const globalPreview = getConversationPreview("global", 0, getGlobalConversationSubtitle());
+        const globalSnapshot = getConversationSnapshot("global", 0);
 
-        state.users.forEach((user) => {
+        if (matchesRoomSearch(globalTitle, globalPreview)) {
+            items.push(`
+                <button type="button" class="mychat-room-item ${activeKey === "global" ? "is-active" : ""}" data-type="global" data-recipient-id="0">
+                    <span class="mychat-room-avatar mychat-room-avatar-global">#</span>
+                    <span class="mychat-room-body">
+                        <span class="mychat-room-row">
+                            <strong>${escapeHtml(globalTitle)}</strong>
+                            <span class="mychat-room-time">${escapeHtml(formatRoomTimestamp(globalSnapshot?.createdAt || ""))}</span>
+                        </span>
+                        <span class="mychat-room-row">
+                            <small>${escapeHtml(globalPreview)}</small>
+                            ${globalUnreadCount > 0 ? `<span class="mychat-room-badge" aria-label="${formatUnreadCount(globalUnreadCount)} پیام نخوانده">${formatUnreadCount(globalUnreadCount)}</span>` : ""}
+                        </span>
+                    </span>
+                </button>
+            `);
+        }
+
+        const sortedUsers = [...state.users].sort((leftUser, rightUser) => {
+            const leftSnapshot = getConversationSnapshot("direct", Number(leftUser.id));
+            const rightSnapshot = getConversationSnapshot("direct", Number(rightUser.id));
+            const leftTime = parseServerDate(leftSnapshot?.createdAt || "")?.getTime() || 0;
+            const rightTime = parseServerDate(rightSnapshot?.createdAt || "")?.getTime() || 0;
+
+            if (leftUser.is_self !== rightUser.is_self) {
+                return leftUser.is_self ? -1 : 1;
+            }
+
+            if (leftTime !== rightTime) {
+                return rightTime - leftTime;
+            }
+
+            return String(leftUser.username || "").localeCompare(String(rightUser.username || ""), "fa");
+        });
+
+        sortedUsers.forEach((user) => {
             const roomKey = getConversationKey("direct", Number(user.id));
             const initial = String(user.username || "?").charAt(0).toUpperCase();
             const unreadCount = Number(user.unread_count || 0);
-            const subtitle = user.is_self ? "یادداشت‌ها و پیام‌های شخصی" : "گفتگوی خصوصی";
+            const title = getDirectConversationTitle(user);
+            const subtitle = getConversationPreview("direct", Number(user.id), getDirectConversationSubtitle(user));
+            const snapshot = getConversationSnapshot("direct", Number(user.id));
+
+            if (!matchesRoomSearch(title, subtitle)) {
+                return;
+            }
+
             items.push(`
                 <button type="button" class="mychat-room-item ${activeKey === roomKey ? "is-active" : ""}" data-type="direct" data-recipient-id="${user.id}">
-                    <span class="mychat-room-avatar">${escapeHtml(initial)}</span>
-                    <span class="mychat-room-copy">
-                        <strong>${escapeHtml(user.username)}</strong>
-                        <small>${subtitle}</small>
+                    <span class="mychat-room-avatar ${user.is_self ? "mychat-room-avatar-self" : ""}">${escapeHtml(user.is_self ? "★" : initial)}</span>
+                    <span class="mychat-room-body">
+                        <span class="mychat-room-row">
+                            <strong>${escapeHtml(title)}</strong>
+                            <span class="mychat-room-time">${escapeHtml(formatRoomTimestamp(snapshot?.createdAt || ""))}</span>
+                        </span>
+                        <span class="mychat-room-row">
+                            <small>${escapeHtml(subtitle)}</small>
+                            ${unreadCount > 0 ? `<span class="mychat-room-badge" aria-label="${formatUnreadCount(unreadCount)} پیام نخوانده">${formatUnreadCount(unreadCount)}</span>` : ""}
+                        </span>
                     </span>
-                    ${unreadCount > 0 ? `<span class="mychat-room-badge" aria-label="${formatUnreadCount(unreadCount)} پیام نخوانده">${formatUnreadCount(unreadCount)}</span>` : ""}
                 </button>
             `);
         });
 
-        elements.roomList.innerHTML = items.join("");
+        elements.roomList.innerHTML = items.length > 0
+            ? items.join("")
+            : '<div class="mychat-room-empty">گفتگویی با این جستجو پیدا نشد.</div>';
     }
 
     async function loadContacts() {
@@ -1938,12 +2284,16 @@
 
             state.rooms = (data.rooms || []).map((room) => ({
                 ...room,
+                member_count: Number(room.member_count || 0),
+                online_count: Number(room.online_count || 0),
                 unread_count: Number(room.unread_count || 0),
             }));
             state.users = (data.users || []).map((user) => ({
                 ...user,
+                is_online: Boolean(user.is_online),
                 unread_count: Number(user.unread_count || 0),
             }));
+            refreshActiveConversationDetails();
             setUnreadCountForConversation(state.activeConversation.type, state.activeConversation.recipientId, 0);
             renderContacts();
         } finally {
@@ -1974,9 +2324,19 @@
     }
 
     function updateConversationHeader() {
-        elements.headerTitle.textContent = state.activeConversation.title;
-        elements.headerSubtitle.textContent = state.activeConversation.subtitle;
-        elements.avatarLetter.textContent = String(state.activeConversation.title || "G").charAt(0).toUpperCase();
+        if (elements.headerTitle) {
+            elements.headerTitle.textContent = state.activeConversation.title;
+        }
+
+        if (elements.headerSubtitle) {
+            elements.headerSubtitle.textContent = state.activeConversation.subtitle;
+        }
+
+        if (elements.avatarLetter) {
+            elements.avatarLetter.textContent = String(state.activeConversation.title || "G").charAt(0).toUpperCase();
+        }
+
+        syncPinnedBar();
     }
 
     async function loadInitialMessages() {
@@ -2018,15 +2378,15 @@
             state.activeConversation = {
                 type: "direct",
                 recipientId: Number(selectedUser.id),
-                title: selectedUser.username,
-                subtitle: selectedUser.is_self ? "یادداشت‌ها و پیام‌های شخصی" : "گفتگوی خصوصی",
+                title: getDirectConversationTitle(selectedUser),
+                subtitle: getDirectConversationSubtitle(selectedUser),
             };
         } else {
             state.activeConversation = {
                 type: "global",
                 recipientId: 0,
-                title: "دورهمی",
-                subtitle: "چت عمومی",
+                title: getGlobalConversationTitle(),
+                subtitle: getGlobalConversationSubtitle(getGlobalConversationRoom()),
             };
         }
 
@@ -2189,7 +2549,9 @@
         setScreen("chat");
         updateConversationHeader();
         await loadContacts();
-        await switchConversation(state.activeConversation.type, state.activeConversation.recipientId);
+        renderContacts();
+        renderEmpty();
+        enterOverviewMode();
     }
 
     elements.loginForm.addEventListener("submit", async (event) => {
@@ -2262,10 +2624,18 @@
             return;
         }
 
+        leaveOverviewMode();
         await switchConversation(button.dataset.type, Number(button.dataset.recipientId || 0));
     });
 
     elements.sidebarToggle.addEventListener("click", openSidebar);
+    if (elements.sidebarMenu) {
+        elements.sidebarMenu.addEventListener("click", () => {
+            if (isMobileViewport() && elements.sidebar.classList.contains("is-open")) {
+                closeSidebar();
+            }
+        });
+    }
     elements.sidebarClose.addEventListener("click", closeSidebar);
     elements.sidebarOverlay.addEventListener("click", closeSidebar);
     elements.messages.addEventListener("scroll", () => {
@@ -2878,6 +3248,14 @@
     if (elements.rememberCredentials) {
         elements.rememberCredentials.addEventListener("change", syncRememberedCredentials);
     }
+
+    if (elements.roomSearch) {
+        elements.roomSearch.addEventListener("input", (event) => {
+            state.roomSearchQuery = String(event.target.value || "");
+            renderContacts();
+        });
+    }
+
     elements.attachmentInput.addEventListener("change", (event) => {
         renderAttachmentPreview(event.target.files[0] || null);
     });

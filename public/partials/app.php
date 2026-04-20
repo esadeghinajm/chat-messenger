@@ -70,13 +70,10 @@
                                 <path d="M4 17h16"></path>
                             </svg>
                         </button>
-
+                        <span class="mychat-avatar" id="mychat-avatar-letter">G</span>
                         <div class="mychat-header-meta">
-                            <div class="mychat-avatar" id="mychat-avatar-letter">G</div>
-                            <div>
-                                <strong id="mychat-header-title">دورهمی</strong>
-                                <span id="mychat-header-subtitle">اتصال برقرار است</span>
-                            </div>
+                            <strong id="mychat-header-title">دورهمی</strong>
+                            <span id="mychat-header-subtitle">اتصال برقرار است</span>
                         </div>
                     </div>
 
@@ -102,14 +99,6 @@
                             </svg>
                             <svg class="mychat-theme-icon mychat-theme-icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                                 <path d="M21 12.79A9 9 0 1 1 11.21 3c0 3.03 1.2 5.93 3.34 8.07A11.4 11.4 0 0 0 21 12.79Z"></path>
-                            </svg>
-                        </button>
-
-                        <button type="button" class="mychat-icon-btn" id="mychat-logout-btn" aria-label="خروج">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                                <path d="M15 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h9"></path>
-                                <path d="M10 12h10"></path>
-                                <path d="M17 7l5 5-5 5"></path>
                             </svg>
                         </button>
                     </div>
@@ -202,6 +191,10 @@
                 <div class="mychat-account-card">
                     <strong id="mychat-account-username">کاربر</strong>
                     <span>برای حفظ امنیت، رمز جدید را فقط برای خودت نگه دار.</span>
+                </div>
+
+                <div class="mychat-account-actions">
+                    <button type="button" class="mychat-secondary-btn mychat-account-logout-btn" id="mychat-logout-btn">خروج از حساب</button>
                 </div>
 
                 <form id="mychat-password-form" class="mychat-form mychat-password-form" novalidate>
